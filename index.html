@@ -212,6 +212,12 @@
   .rq .rq-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--ink-3);font-size:18px;padding:6px 8px;cursor:pointer}
   .rq-info{font-size:12px;color:var(--ink-3);margin:-6px 2px 10px}
   .rq-info a{color:var(--accent);font-weight:800;cursor:pointer}
+  .ced{margin:2px 0 8px;padding:8px 11px 9px;border-radius:11px;background:color-mix(in srgb,var(--amber) 7%,transparent);border:1px solid color-mix(in srgb,var(--amber) 22%,transparent)}
+  .ced-h{font-size:11px;font-weight:850;letter-spacing:.07em;margin:6px 0 3px}
+  .ced-h:first-child{margin-top:0}
+  .ced-h.lleva{color:var(--ok)} .ced-h.retira{color:var(--devolver)} .ced-h.nota{color:var(--ink-3)}
+  .ced-i{font-size:13.5px;color:var(--ink);font-weight:650;line-height:1.4;padding-left:14px;text-indent:-12px}
+  .ced-i b{color:var(--amber)}
   .pk-art{font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.35}
   .pk-art mark{background:color-mix(in srgb,var(--amber) 35%,transparent);color:var(--ink);border-radius:3px;padding:0 1px}
   .filt::-webkit-scrollbar{display:none}
@@ -658,7 +664,7 @@ function _gasReclamo(params){
     const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
     const url=GAS_RECLAMOS+'?'+qs;
     fetch(url,{signal:_withTimeout(9000)}).then(r=>r.ok?r.json():null).then(d=>resolve(d))
-    .catch(()=>{ const cb='_gr'+Date.now()+'_'+Math.random().toString(36).slice(2,8); const sc=document.createElement('script'); // único: varias en paralelo no se pisan const t=setTimeout(()=>{cleanup();resolve(null);},10000);
+    .catch(()=>{ const cb='_gr'+Date.now()+'_'+Math.random().toString(36).slice(2,8); const sc=document.createElement('script'); /* cb único: varias en paralelo no se pisan */ const t=setTimeout(()=>{cleanup();resolve(null);},10000);
       function cleanup(){clearTimeout(t);delete window[cb];sc.remove();}
       window[cb]=d=>{cleanup();resolve(d);}; sc.onerror=()=>{cleanup();resolve(null);};
       sc.src=url+'&callback='+cb; document.head.appendChild(sc); });
@@ -1628,7 +1634,7 @@ function _ceHoyCard(r){
     <div class="pk-right"><span class="state ${v.st[1]}">${v.st[0]}</span>${dias}</div>
     <span class="chev">›</span></div>
     <div class="pk-det">
-      ${(r.notas&&ROL==='owner')?('<div class="info" style="color:var(--amber);font-weight:700">📦 '+esc(r.notas)+'</div>'):''}
+      ${(r.notas&&ROL==='owner')?_notasBloque(r.notas):''}
       <div class="info"><span style="font-weight:800;color:var(--cambio)">${cam?'🔁 Cambio':'📬 Entrega'}</span> · ${esc(r.comprador||'—')}</div>
       <div class="pk-btns"><button class="abtn ab-blue" onclick="verTimeline('${sid}')">🔍 Historial</button>${btn}${ROL==='log'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
     </div></div>`;
@@ -1958,6 +1964,28 @@ function _diasBox(dias){
 // Se puede descontar: todavía no se descontó y no está para reembolsar
 function _descontable(r){ return r.estado!=='descontado' && !r.fechaDescontado; }
 function selSinDescontar(){ const it=_resVisibles().filter(_descontable); _selSet.clear(); it.forEach(r=>_selSet.add(String(r.shippingId))); renderResolver(); toast(it.length?('✓ '+it.length+' sin descontar marcados'):'No hay ninguno sin descontar acá'); }
+// Notas de un cambio ("Llevar: A ; B · Retirar: C · nota") → bloque ordenado: LLEVAR / RETIRAR, un artículo por renglón.
+// Acepta el separador viejo ", " (las notas que ya estaban cargadas): junta los pedazos que no terminan en talle.
+function _splitItems(t){
+  t=String(t||'').trim(); if(!t) return [];
+  if(t.includes(' ; ')) return t.split(' ; ').map(x=>x.trim()).filter(Boolean);
+  const out=[];
+  t.split(', ').forEach(x=>{ const last=out[out.length-1];
+    if(last!=null&&!/(T:\s*\S+|×\d+)\s*$/.test(last)) out[out.length-1]=last+', '+x; else out.push(x); });
+  return out.map(x=>x.trim()).filter(Boolean);
+}
+function _notasHTML(notas){
+  const segs=String(notas||'').split(' · '); let hay=false; let h='';
+  segs.forEach(sg=>{
+    const m=sg.match(/^\s*(Llevar|Retirar)\s*:\s*([\s\S]*)$/i);
+    if(m){ hay=true; const ll=/^llevar/i.test(m[1]);
+      h+=`<div class="ced-h ${ll?'lleva':'retira'}">${ll?'📦 LLEVAR':'↩️ RETIRAR'}</div>`;
+      _splitItems(m[2]).forEach(it=>{ const x=esc(it).replace(/\s*T:\s*(\S+)/,' · <b>T $1</b>').replace(/\s*×(\d+)\s*$/,' <b>×$1</b>'); h+=`<div class="ced-i">• ${x}</div>`; });
+    } else if(sg.trim()) h+=`<div class="ced-h nota">📝 NOTA</div><div class="ced-i">${esc(sg.trim())}</div>`;
+  });
+  return hay?`<div class="ced">${h}</div>`:'';
+}
+function _notasBloque(notas){ return _notasHTML(notas)||('<div class="info" style="color:var(--amber);font-weight:700">📦 '+esc(notas)+'</div>'); }
 function resolverCard(r){
   const v=vistaReclamo(r), sid=String(r.shippingId);
   const zona=r.zona||r.comprador||'—';
@@ -2030,7 +2058,7 @@ function resolverCard(r){
     <div class="pk-det">
       <div class="pk-line ${v.lc}">${v.line}</div>
       ${entregaLine}
-      ${(r.notas&&ROL==='owner')?('<div class="info" style="color:var(--amber);font-weight:700">📦 '+esc(r.notas)+'</div>'):''}
+      ${(r.notas&&ROL==='owner')?_notasBloque(r.notas):''}
       ${ordenLine}
       ${dirLine}
       ${choferLine}
