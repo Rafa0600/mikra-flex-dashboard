@@ -571,10 +571,19 @@ function esCABA(zona){ return (zona||'').startsWith('CABA'); }
 const _fmtHora = new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit',hour12:false});
 const _fmtFechaCorta = new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
 const _fmtHoraARnum = new Intl.DateTimeFormat('en-GB',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',hourCycle:'h23'});
+// ── TODO en hora de ARGENTINA, esté donde esté el celu (en EEUU el día de los envíos se corría) ──
+// Argentina = UTC-3 todo el año. Un "día" en la app = Date local a las 00:00 con la fecha de Argentina.
+const _AR_MS=3*3600e3;
+function _arWall(x){ const t=(x instanceof Date)?x.getTime():(typeof x==='number'?x:new Date(x).getTime()); if(isNaN(t)) return new Date(NaN);
+  const a=new Date(t-_AR_MS); return new Date(a.getUTCFullYear(),a.getUTCMonth(),a.getUTCDate(),a.getUTCHours(),a.getUTCMinutes(),a.getUTCSeconds()); }
+function _diaAR(x){ const d=_arWall(x); if(!isNaN(d)) d.setHours(0,0,0,0); return d; }
+function _hoyAR(){ return _diaAR(Date.now()); }
+function _ahoraAR(){ return _arWall(Date.now()); }
+function _tsDeDiaAR(d){ return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),3); }   // día (Date local) → instante 00:00 AR
 function formatearSoloHora(fechaISO,fechaEsperada=null){
   if(!fechaISO)return null; const fecha=new Date(fechaISO);
-  if(fechaEsperada){ const esp=new Date(fechaEsperada);esp.setHours(0,0,0,0); const act=new Date(fechaISO);act.setHours(0,0,0,0);
-    if(esp.getTime()!==act.getTime()){ const dias=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']; return `${_fmtHora.format(fecha)} (${dias[fecha.getDay()]})`; } }
+  if(fechaEsperada){ const esp=_diaAR(fechaEsperada); const act=_diaAR(fechaISO);
+    if(esp.getTime()!==act.getTime()){ const dias=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']; return `${_fmtHora.format(fecha)} (${dias[act.getDay()]})`; } }
   return _fmtHora.format(fecha);
 }
 function formatDateShort(dateStr){ if(!dateStr)return''; return _fmtFechaCorta.format(new Date(dateStr)); }
@@ -596,19 +605,19 @@ function afectaReputacion(shipping){
 }
 function _fechaPromesa(shipping){ const so=shipping?.shipping_option||{}; return so.estimated_delivery_limit?.date||so.estimated_delivery_final?.date||so.estimated_delivery_time?.date||''; }
 function esEntregaParaFecha(shipping,targetDate){
-  function _m(str){ if(!str)return false; const d=new Date(str);d.setHours(0,0,0,0); return !isNaN(d)&&d.getTime()===targetDate.getTime(); }
+  function _m(str){ if(!str)return false; const d=_diaAR(str); return !isNaN(d)&&d.getTime()===targetDate.getTime(); }
   const _dShip=shipping?.status_history?.date_shipped;
-  if(_dShip){ const _d=new Date(_dShip);_d.setHours(0,0,0,0); return !isNaN(_d)&&_d.getTime()===targetDate.getTime(); }
+  if(_dShip){ const _d=_diaAR(_dShip); return !isNaN(_d)&&_d.getTime()===targetDate.getTime(); }
   const so=shipping?.shipping_option||{}, soTime=so.estimated_delivery_time?.date;
   if(soTime){ if(_m(soTime))return true; } else if(_m(so.estimated_delivery_limit?.date)||_m(so.estimated_delivery_final?.date)){ return true; }
   const fechaPromesa=_fechaPromesa(shipping);
   const edt=shipping?.estimated_delivery_time;
   if(edt){ const s=typeof edt==='string'?edt:(edt?.date||edt?.limit?.date||''); if(_m(s))return true; }
   const hist=shipping?.status_history;
-  if(hist){ let fpTs=0; if(fechaPromesa){ const fd=new Date(fechaPromesa);fd.setHours(0,0,0,0); fpTs=fd.getTime(); }
+  if(hist){ let fpTs=0; if(fechaPromesa){ const fd=_diaAR(fechaPromesa); fpTs=fd.getTime(); }
     const gap=fpTs?targetDate.getTime()-fpTs:Infinity; const gapOk=!fpTs||gap>86400000;
     if(gapOk){ const dDel=hist.date_delivered;
-      if(dDel&&_m(dDel)){ const dnTs2=hist.date_not_delivered?(new Date(hist.date_not_delivered).setHours(0,0,0,0)):0; const prevDay=targetDate.getTime()-86400000; if(!dnTs2||dnTs2!==prevDay)return true; }
+      if(dDel&&_m(dDel)){ const dnTs2=hist.date_not_delivered?_diaAR(hist.date_not_delivered).getTime():0; const prevDay=targetDate.getTime()-86400000; if(!dnTs2||dnTs2!==prevDay)return true; }
       if(_m(hist.date_not_delivered))return true; } }
   return false;
 }
@@ -651,7 +660,8 @@ function _parseFechaFlexible(s){
   if(/^\d{4}-\d{2}-\d{2}/.test(s)){ const d=new Date(s); return isNaN(d)?null:d; }
   const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
   if(m){ const a=+m[1],b=+m[2],y=+m[3],hh=+(m[4]||12),mm=+(m[5]||0); const limite=Date.now()+2*86400000;
-    const dDM=new Date(y,b-1,a,hh,mm); const dMD=(a>=1&&a<=12)?new Date(y,a-1,b,hh,mm):null; const dmOk=!isNaN(dDM), mdOk=dMD&&!isNaN(dMD);
+    const _ar=(Y,M,D)=>new Date(Date.UTC(Y,M,D,hh+3,mm));   // la fecha guardada es hora de Argentina
+    const dDM=_ar(y,b-1,a); const dMD=(a>=1&&a<=12)?_ar(y,a-1,b):null; const dmOk=!isNaN(dDM), mdOk=dMD&&!isNaN(dMD);
     if(dmOk&&dDM.getTime()>limite&&mdOk&&dMD.getTime()<=limite)return dMD; if(dmOk)return dDM; if(mdOk)return dMD; }
   const d2=new Date(s); return isNaN(d2)?null:d2;
 }
@@ -834,8 +844,8 @@ let CAL_MONTH=null;              // mes visible en el calendario
 const DIAS_LARGO=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const DIAS_CORTO=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-function hoyHabil(){ const d=new Date(); d.setHours(0,0,0,0); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()+1); return d; }
-function esHoy(d){ const h=new Date();h.setHours(0,0,0,0); return d.getTime()===h.getTime(); }
+function hoyHabil(){ const d=_hoyAR(); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()+1); return d; }
+function esHoy(d){ return d.getTime()===_hoyAR().getTime(); }
 function fmtDMY(d){ return `${DIAS_CORTO[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; }
 const RESUELTOS=new Set(['recibido','entregado','archivado','cerrado']);
 const FINAL_ESTADOS=new Set(['cerrado','archivado']);   // solo estos van 100% al Historial
@@ -898,7 +908,7 @@ function renderCal(){
   const m=CAL_MONTH; const y=m.getFullYear(), mo=m.getMonth();
   const first=new Date(y,mo,1); let startDow=(first.getDay()+6)%7; // lunes=0
   const daysInMonth=new Date(y,mo+1,0).getDate();
-  const hoy=new Date();hoy.setHours(0,0,0,0);
+  const hoy=_hoyAR();
   const diasEnvios=_diasConEnvios();
   let cells='';
   for(let i=0;i<startDow;i++) cells+='<div class="cd blank"></div>';
@@ -944,7 +954,7 @@ function _diasConEnvios(){
   if(!_snap) return out;
   const flex=(_snap.envios||[]).filter(e=>e.shipping&&e.shipping.logistic_type==='self_service');
   if(!flex.length) return out;
-  const hoy=new Date(); hoy.setHours(0,0,0,0);
+  const hoy=_hoyAR();
   // Ventana: 14 días atrás hasta 3 días adelante (cubre entregas futuras prometidas)
   for(let i=-14; i<=3; i++){
     const dia=new Date(hoy.getTime()+i*86400000); dia.setHours(0,0,0,0);
@@ -1278,9 +1288,8 @@ function _esSinEntregar(sh){
   const h=sh.status_history||{};
   if(!h.date_shipped||h.date_delivered||_avisoEntrega(sh)) return false;
   if(sh.status!=='shipped'&&sh.status!=='not_delivered') return false;
-  const d=new Date(_fechaPromesa(sh)||h.date_shipped); if(isNaN(d)) return false;
-  d.setHours(0,0,0,0);
-  const hoy=new Date(); hoy.setHours(0,0,0,0);
+  const d=_diaAR(_fechaPromesa(sh)||h.date_shipped); if(isNaN(d)) return false;
+  const hoy=_hoyAR();
   return d.getTime()<hoy.getTime() && hoy.getTime()-d.getTime()<=SIN_ENTREGAR_DIAS*86400000;
 }
 function _esReprogItem(sh){
@@ -1310,11 +1319,11 @@ function _reprogFecha(sh){
            || (so.estimated_delivery_limit&&so.estimated_delivery_limit.date)
            || hist.date_first_visit || '';
   if(!raw) return null;
-  const d=new Date(raw); if(isNaN(d)) return null;
-  d.setHours(0,0,0,0); return d;
+  const d=_diaAR(raw); if(isNaN(d)) return null;
+  return d;
 }
 function _fmtFechaGrupo(d){
-  const hoy=new Date(); hoy.setHours(0,0,0,0);
+  const hoy=_hoyAR();
   const dif=Math.round((d.getTime()-hoy.getTime())/86400000);
   const p=n=>String(n).padStart(2,'0');
   const base=`${DIAS_CORTO[d.getDay()]} ${p(d.getDate())}/${p(d.getMonth()+1)}`;
@@ -1442,7 +1451,7 @@ function _tareasGrupos(){
 const _TAR_SECS=[['ml','Mercado Libre'],['qr','Cargados a mano · sin QR'],['log','Ya los tenés']];
 function _tarDiaInfo(d){
   if(!d.fecha) return {t:'Sin fecha', s:'', cls:'d-pas'};
-  const hoy=new Date(); hoy.setHours(0,0,0,0);
+  const hoy=_hoyAR();
   const dif=Math.round((d.fecha.getTime()-hoy.getTime())/86400000);
   const p=n=>String(n).padStart(2,'0');
   const t=`${DIAS_LARGO[d.fecha.getDay()]} ${p(d.fecha.getDate())}/${p(d.fecha.getMonth()+1)}`;
@@ -1595,7 +1604,7 @@ function renderHoy(){
 // Sección plegable: arranca cerrada (solo el resumen) y recuerda si la abriste.
 let _ceAbierto=(()=>{ try{ return localStorage.getItem('_v2_ce_open')==='1'; }catch(e){ return false; } })();
 function toggleCE(){ _ceAbierto=!_ceAbierto; try{ localStorage.setItem('_v2_ce_open',_ceAbierto?'1':'0'); }catch(e){} renderHoy(); }
-function _ceVencido(r){ const f=_parseFechaFlexible(r.fechaEstimada); if(!f) return false; const h=new Date(); h.setHours(0,0,0,0); const d=new Date(f); d.setHours(0,0,0,0); return d.getTime()<h.getTime(); }
+function _ceVencido(r){ const f=_parseFechaFlexible(r.fechaEstimada); if(!f) return false; return _diaAR(f).getTime()<_hoyAR().getTime(); }
 function _mismoDia(a,b){ return !!(a&&b)&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate(); }
 // Solo los CARGADOS el día que se está mirando (Hoy, o el lunes con lo cargado el finde).
 // Los de días anteriores NO van acá: están en Tareas.
@@ -1605,7 +1614,7 @@ function _ceHoySection(){
   const ini=new Date(TARGET); ini.setHours(0,0,0,0); ini.setDate(ini.getDate()-1);
   while(ini.getDay()===0||ini.getDay()===6) ini.setDate(ini.getDate()-1);
   ini.setDate(ini.getDate()+1);
-  const ce=[]; _reclamosMap.forEach(r=>{ if(!_esCE(r)||!esActivo(r)) return; const f=_parseFechaFlexible(r.fechaAlta); if(f&&f>=ini&&f<=fin) ce.push(r); });
+  const ce=[]; _reclamosMap.forEach(r=>{ if(!_esCE(r)||!esActivo(r)) return; const f=_parseFechaFlexible(r.fechaAlta); const fd=f&&_diaAR(f); if(fd&&fd>=ini&&fd<=fin) ce.push(r); });
   if(!ce.length)return '';
   ce.sort((a,b)=>(Number(String(a.id).replace(/\D/g,''))||0)-(Number(String(b.id).replace(/\D/g,''))||0));
   const head=`<div class="ce-head${_ceAbierto?' open':''}" onclick="toggleCE()">
@@ -1742,7 +1751,7 @@ function resolverItems(){
   return out.sort((a,b)=>{ const fa=_parseFechaFlexible(a.fechaAlta), fb=_parseFechaFlexible(b.fechaAlta); return (fb?fb.getTime():0)-(fa?fa.getTime():0); });
 }
 // Días de CALENDARIO desde el alta (no de 24 h): cargado ayer a las 14 h → hoy a la mañana dice "ayer"
-function diasCaso(r){ const f=_parseFechaFlexible(r.fechaAlta); if(!f)return null; const a=new Date(f); a.setHours(0,0,0,0); const h=new Date(); h.setHours(0,0,0,0); return Math.round((h.getTime()-a.getTime())/86400000); }
+function diasCaso(r){ const f=_parseFechaFlexible(r.fechaAlta); if(!f)return null; return Math.round((_hoyAR().getTime()-_diaAR(f).getTime())/86400000); }
 function diasChip(r){ const d=diasCaso(r); if(d==null||d<0)return ''; const txt=d===0?'hoy':(d===1?'ayer':d+' días'); let st=''; if(d>15)st='color:var(--devolver);font-weight:800'; else if(d>=10)st='color:var(--amber);font-weight:800'; return `<span class="pk-dias" style="${st}">${txt}</span>`; }
 function _needRefund(r){ return (r.estado==='recibido'||r.estado==='entregado')&&r.fechaDescontado; }
 // filtro rápido de Hoy (por estado de envío)
@@ -1859,7 +1868,7 @@ function selMarcarVisibles(){ const it=_resVisibles(); it.forEach(r=>_selSet.add
 function selNinguno(){ _selSet.clear(); renderResolver(); }
 // A=monto · B=vacía (columna CC con fórmula) · C=fecha · D=Paquete #NNN · E=zona · F=tipo (Cambios / Cancelados / Entregas / Demorados)
 // Signo: descontar = NEGATIVO (como un pago); reembolsar = POSITIVO (se le devuelve)
-function _lineaExcel(r){ const f=_parseFechaFlexible(r.fechaAlta); const fs=f?`${f.getDate()}/${f.getMonth()+1}/${f.getFullYear()}`:''; const v=Math.abs(Number(r.valor)||0); const monto=v?(_needRefund(r)?v:-v):''; const tipo=r.tipo==='cambio'?'Cambios':r.tipo==='driver_devolver'?'Cancelados':r.tipo==='entrega'?'Entregas':'Demorados'; return [monto, '', fs, 'Paquete '+r.id, r.zona||'', tipo].join('\t'); }
+function _lineaExcel(r){ const _f0=_parseFechaFlexible(r.fechaAlta), f=_f0&&_arWall(_f0); const fs=f?`${f.getDate()}/${f.getMonth()+1}/${f.getFullYear()}`:''; const v=Math.abs(Number(r.valor)||0); const monto=v?(_needRefund(r)?v:-v):''; const tipo=r.tipo==='cambio'?'Cambios':r.tipo==='driver_devolver'?'Cancelados':r.tipo==='entrega'?'Entregas':'Demorados'; return [monto, '', fs, 'Paquete '+r.id, r.zona||'', tipo].join('\t'); }
 function copiarCaso(sid){ const r=_reclamosMap.get(String(sid)); if(!r)return; navigator.clipboard?.writeText(_lineaExcel(r)).then(()=>toast('📋 '+r.id+' copiado (pegá en Excel)')).catch(()=>toast('No se pudo copiar')); }
 function copiarSel(){ if(!_selSet.size){ toast('No seleccionaste ninguno'); return; } const ls=[]; _selSet.forEach(sid=>{ const r=_reclamosMap.get(String(sid)); if(r)ls.push(_lineaExcel(r)); }); navigator.clipboard?.writeText(ls.join('\n')).then(()=>toast('📋 '+ls.length+' casos copiados para Excel')).catch(()=>toast('No se pudo copiar')); }
 // Acciones masivas — cada una es una función independiente para poder tenerlas en la selbar.
@@ -1945,8 +1954,8 @@ function _lineaEntregaOriginal(r, e){
     if(raw) d=new Date(raw);
   }
   if(!d||isNaN(d)) return '';
-  d.setHours(0,0,0,0);
-  const hoy=new Date(); hoy.setHours(0,0,0,0);
+  d=_diaAR(d);
+  const hoy=_hoyAR();
   const dias=Math.floor((hoy.getTime()-d.getTime())/86400000);
   const p=n=>String(n).padStart(2,'0');
   const fecha=`${p(d.getDate())}/${p(d.getMonth()+1)}`;
@@ -2080,7 +2089,7 @@ function reabrir(sid){
   });
 }
 let _histFilter='todos', _histMore=false;
-function esMismoDia(a,b){ return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear(); }
+function esMismoDia(a,b){ a=_arWall(a); b=_arWall(b); return a.getDate()===b.getDate()&&a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear(); }
 // ── Historial = FEED de eventos: un renglón por cada cosa que pasó (tocable → cronología) ──
 const FEED_FILTERS=[['todos','Todos'],['hoy','📅 Hoy'],['descontado','💸 Descontados'],['reembolso','💵 Reembolsos'],['recibido','📥 Recibidos'],['cerrado','🔒 Cerrados'],['entregado','📬 Entregados']];
 const _FEED_META={
@@ -2091,7 +2100,7 @@ const _FEED_META={
 function _txtCierre(r){ return r.motivoCierre==='auto15'?'Cerrado automático (+15 días descontado)':r.motivoCierre==='auto_entregado'?'Cerrado automático · entregado por ML':'Caso cerrado'; }
 function _tipoLog(label){ const l=(label||'').toLowerCase(); if(l.includes('reembols'))return 'reembolso'; if(l.includes('reabier'))return 'reabierto'; if(l.includes('cerrad'))return 'cerrado'; if(l.includes('archiv'))return 'archivado'; if(l.includes('log'))return 'logistica'; return 'otro'; }
 function _stripEmoji(s){ s=s||''; const i=s.indexOf(' '); return (i>0 && /[^\x00-\x7F]/.test(s[0]))?s.slice(i+1):s; }
-function _fmtTs(ts){ const d=new Date(ts); const _p=n=>String(n).padStart(2,'0'); return DIAS_CORTO[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+' '+_p(d.getHours())+':'+_p(d.getMinutes()); }
+function _fmtTs(ts){ const d=_arWall(ts); const _p=n=>String(n).padStart(2,'0'); return DIAS_CORTO[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+' '+_p(d.getHours())+':'+_p(d.getMinutes()); }
 function feedEventos(){
   const evs=[]; const tope=Date.now()+86400000;
   _reclamosMap.forEach(r=>{
@@ -2107,7 +2116,7 @@ function feedEventos(){
   });
   return evs.sort((a,b)=>b.ts-a.ts);
 }
-function _fmtHoraShort(ts){ const d=new Date(ts); const _p=n=>String(n).padStart(2,'0'); return _p(d.getHours())+':'+_p(d.getMinutes()); }
+function _fmtHoraShort(ts){ const d=_arWall(ts); const _p=n=>String(n).padStart(2,'0'); return _p(d.getHours())+':'+_p(d.getMinutes()); }
 // Agrupa eventos del MISMO caso que pasaron cerca en el tiempo (≤1h) en un solo cuadro
 function feedClusters(evs){
   const bySid={};
@@ -2148,7 +2157,7 @@ function _recibidosHoy(){
   });
 }
 function _recibidosTexto(L){
-  const hoy=new Date(), fm=v=>'$'+fmtMoney(v).replace(/^\$/,'');
+  const hoy=_ahoraAR(), fm=v=>'$'+fmtMoney(v).replace(/^\$/,'');
   const ER={reemb:'💵 REEMBOLSAR', ya:'✅ ya reembolsado', no:'— no se había descontado'};
   let t=`📥 *Recibidos en Mikra · ${DIAS_CORTO[hoy.getDay()]} ${hoy.getDate()}/${hoy.getMonth()+1}*\n${L.length} paquete${L.length>1?'s':''}\n\n`;
   L.forEach(x=>{ t+=`${x.id} · ${x.zona} · ${fm(x.valor)}\n   ${ER[x.est]}\n`; });
@@ -2163,7 +2172,7 @@ function _recibidosImagen(L){
   const cut=(t,max)=>{ if(g.measureText(t).width<=max) return t; while(t.length>1&&g.measureText(t+'…').width>max) t=t.slice(0,-1); return t+'…'; };
   const pill=(x,y,w,h,r,fill)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fillStyle=fill; g.fill(); };
   g.fillStyle='#0f1420'; g.fillRect(0,0,W,H);
-  const hoy=new Date();
+  const hoy=_ahoraAR();
   g.fillStyle='#ffffff'; g.font=`800 54px ${F}`; g.fillText('Recibidos en Mikra',P,100);
   g.fillStyle='#93a0b8'; g.font=`600 34px ${F}`; g.fillText(`${DIAS_LARGO[hoy.getDay()]} ${hoy.getDate()}/${hoy.getMonth()+1} · ${L.length} paquete${L.length>1?'s':''}`,P,156);
   g.fillStyle='#283247'; g.fillRect(P,HEAD-40,W-2*P,2);
@@ -2207,7 +2216,7 @@ function _descontadosImagen(L){
   const pill=(x,y,w,h,r,fill)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fillStyle=fill; g.fill(); };
   const TIPO={Cancelado:['#f87171','#3a1d22'], Cambio:['#a78bfa','#2a2340'], Entrega:['#38bdf8','#15303d'], Demorado:['#fbbf24','#3a3017']};
   g.fillStyle='#0f1420'; g.fillRect(0,0,W,H);
-  const hoy=new Date();
+  const hoy=_ahoraAR();
   g.fillStyle='#ffffff'; g.font=`800 54px ${F}`; g.fillText('Descontados',P,100);
   g.fillStyle='#93a0b8'; g.font=`600 34px ${F}`; g.fillText(`${DIAS_LARGO[hoy.getDay()]} ${hoy.getDate()}/${hoy.getMonth()+1} · ${L.length} paquete${L.length>1?'s':''}`,P,156);
   // cuántos de cada tipo
@@ -2250,8 +2259,8 @@ function renderHistorial(){
   const cont=document.getElementById('v-hist'); const hoy=new Date();
   const allEvs=feedEventos();
   // ventana: por defecto últimos 3 días (hoy + 2 anteriores)
-  const cutoff=new Date(); cutoff.setHours(0,0,0,0); cutoff.setDate(cutoff.getDate()-2);
-  const evsInWin=_histMore?allEvs:allEvs.filter(ev=>ev.ts>=cutoff.getTime());
+  const cutoff=_hoyAR(); cutoff.setDate(cutoff.getDate()-2);
+  const evsInWin=_histMore?allEvs:allEvs.filter(ev=>ev.ts>=_tsDeDiaAR(cutoff));
   // filtros visibles = los que tienen resultado dentro de la ventana actual
   const visFilters=FEED_FILTERS.filter(([k])=>{
     if(k==='todos')return true;
@@ -2335,7 +2344,7 @@ function _recCrono(sh){
   }
   const p2=n=>String(n).padStart(2,'0');
   _tlEventsML(sh).forEach(ev=>{ const l=_stripEmoji(ev.label).replace(/\s*·\s*⚠️.*$/,''); if(/orden creada|impreso/i.test(l)) return;
-    const x=new Date(ev.date); out.push([isNaN(x)?'':`${DIAS_CORTO[x.getDay()].toLowerCase()} ${x.getDate()}/${x.getMonth()+1} ${p2(x.getHours())}:${p2(x.getMinutes())}`, l]); });
+    const x=_arWall(ev.date); out.push([isNaN(x)?'':`${DIAS_CORTO[x.getDay()].toLowerCase()} ${x.getDate()}/${x.getMonth()+1} ${p2(x.getHours())}:${p2(x.getMinutes())}`, l]); });
   return out;
 }
 function _recImagen(L){
@@ -2348,7 +2357,7 @@ function _recImagen(L){
   const cut=(t,max)=>{ t=String(t||''); if(g.measureText(t).width<=max) return t; while(t.length>1&&g.measureText(t+'…').width>max) t=t.slice(0,-1); return t+'…'; };
   const pill=(x,y,w,h,r,fill)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fillStyle=fill; g.fill(); };
   g.fillStyle='#0f1420'; g.fillRect(0,0,W,H);
-  const hoy=new Date();
+  const hoy=_ahoraAR();
   g.fillStyle='#ffffff'; g.font=`800 52px ${F}`; g.fillText(L.length>1?'Envíos para revisar':'Envío para revisar',P,94);
   g.fillStyle='#93a0b8'; g.font=`600 32px ${F}`; g.fillText(`${DIAS_LARGO[hoy.getDay()]} ${hoy.getDate()}/${hoy.getMonth()+1} · ${L.length} envío${L.length>1?'s':''}`,P,146);
   let y=HEAD;
@@ -2428,10 +2437,10 @@ function _reclamoImagen(d){
   const H=170+zl.length*74+dl.length*44+70+(d.entrega?54:0)+(d.valor?124:0)+(d.chofer?54:0)+(d.crono.length?70+d.crono.length*44:0)+50;
   const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
   const pill=(x,y,w,h,r,fill)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fillStyle=fill; g.fill(); };
-  const p2=n=>String(n).padStart(2,'0'), fd=ts=>{ const x=new Date(ts); return `${DIAS_CORTO[x.getDay()].toLowerCase()} ${x.getDate()}/${x.getMonth()+1} ${p2(x.getHours())}:${p2(x.getMinutes())}`; };
+  const p2=n=>String(n).padStart(2,'0'), fd=ts=>{ const x=_arWall(ts); return `${DIAS_CORTO[x.getDay()].toLowerCase()} ${x.getDate()}/${x.getMonth()+1} ${p2(x.getHours())}:${p2(x.getMinutes())}`; };
   g.fillStyle=d.af?'#1a0f13':'#0f1420'; g.fillRect(0,0,W,H);
   if(d.af){ g.fillStyle='#ef4444'; g.fillRect(0,0,W,10); }
-  const hoy=new Date();
+  const hoy=_ahoraAR();
   g.font=`800 32px ${F}`; g.fillStyle='#fbbf24'; g.fillText('📣 RECLAMO'+(d.caso?' · CASO '+d.caso:''),P,70);
   g.font=`600 26px ${F}`; g.fillStyle='#7d8ca1'; g.textAlign='right'; g.fillText(`${DIAS_CORTO[hoy.getDay()]} ${hoy.getDate()}/${hoy.getMonth()+1} ${p2(hoy.getHours())}:${p2(hoy.getMinutes())}`,W-P,70); g.textAlign='left';
   g.font=`600 24px ${F}`; g.fillText('Envío #'+d.envio,P,108);
@@ -2441,7 +2450,7 @@ function _reclamoImagen(d){
   y+=22; g.font=`800 26px ${F}`; let px=P; const tw=g.measureText(d.est[0]).width+34; pill(px,y,tw,44,22,d.est[2]); g.fillStyle=d.est[1]; g.fillText(d.est[0],px+17,y+31); px+=tw+12;
   if(d.af){ const t='⚠️ AFECTÓ LA REPUTACIÓN'; const w2=g.measureText(t).width+34; pill(px,y,w2,44,22,'#ef4444'); g.fillStyle='#fff'; g.fillText(t,px+17,y+31); }
   y+=44;
-  if(d.entrega){ y+=50; const h0=new Date(); h0.setHours(0,0,0,0); const e0=new Date(d.entrega); e0.setHours(0,0,0,0); const dias=Math.round((h0-e0)/86400000);
+  if(d.entrega){ y+=50; const h0=_hoyAR(); const e0=_diaAR(d.entrega); const dias=Math.round((h0-e0)/86400000);
     g.font=`700 32px ${F}`; g.fillStyle=dias>0?'#fbbf24':'#93a0b8';
     g.fillText(`📅 Debía entregarse: ${DIAS_LARGO[e0.getDay()].toLowerCase()} ${e0.getDate()}/${e0.getMonth()+1}`+(dias>0?` · hace ${dias} día${dias>1?'s':''}`:dias===0?' · hoy':''),P,y); }
   if(d.valor){ y+=26;
@@ -2534,12 +2543,12 @@ function verTimeline(sid){
   } else if(rec&&_historiaCaso(rec)){
     // el envío ya no está en los recientes (o ML lo borró al cancelar): usar la historia guardada en el caso
     const _p=n=>String(n).padStart(2,'0');
-    _historiaCaso(rec).ev.forEach(([ts,l])=>{ const d=new Date(ts); const malo=/ausente|no se pudo|fallid|demor|cancel|reprogram/i.test(l);
+    _historiaCaso(rec).ev.forEach(([ts,l])=>{ const d=_arWall(ts); const malo=/ausente|no se pudo|fallid|demor|cancel|reprogram/i.test(l);
       evs.push({ts, dtStr:`${DIAS_CORTO[d.getDay()]} ${d.getDate()}/${d.getMonth()+1} ${_p(d.getHours())}:${_p(d.getMinutes())}`, label:(malo?'🚫 ':/entreg/i.test(l)?'✅ ':'🚚 ')+l, dot:malo?'c-red':/entreg/i.test(l)?'c-green':'c-blue'}); });
     if(rec.chofer) repHtml+=`<div class="tl-rep" style="color:var(--ink-2)">🏍️ Transportista: <b>${esc(rec.chofer)}</b></div>`;
   }
   if(rec){
-    const add=(raw,label,dot)=>{ if(!raw)return; const d=_parseFechaFlexible(raw); const hasTime=/\d:\d/.test(String(raw)); const dtStr=d?(`${DIAS_CORTO[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`+(hasTime?` ${_p2(d.getHours())}:${_p2(d.getMinutes())}`:'')):''; evs.push({ts:d?d.getTime():0, dtStr, label, dot}); };
+    const add=(raw,label,dot)=>{ if(!raw)return; const _d0=_parseFechaFlexible(raw), d=_d0&&_arWall(_d0); const hasTime=/\d:\d/.test(String(raw)); const dtStr=d?(`${DIAS_CORTO[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`+(hasTime?` ${_p2(d.getHours())}:${_p2(d.getMinutes())}`:'')):''; evs.push({ts:_d0?_d0.getTime():0, dtStr, label, dot}); };
     add(rec.fechaAlta,'🔢 Caso '+rec.id+' creado','c-gray');
     add(rec.fechaDeposito,'📦 Recibido en logística','c-orange');
     add(rec.fechaDescontado,'💸 Descontado','c-red');
@@ -2888,7 +2897,7 @@ async function _ncBuscarCore(){
   }
   if(exist && !esActivo(exist)){   // ya tuvo un caso y está cerrado/resuelto → NO ofrecer crear otro
     const tt=exist.tipo==='cambio'?'Cambio':exist.tipo==='entrega'?'Entrega':exist.tipo==='driver_devolver'?'Cancelación':'Demorado';
-    const sidE=esc(String(sh.id)); const fd=_parseFechaFlexible(exist.fechaDescontado);
+    const sidE=esc(String(sh.id)); const _fd0=_parseFechaFlexible(exist.fechaDescontado), fd=_fd0&&_arWall(_fd0);
     const fdTxt=fd?(' el '+fd.getDate()+'/'+(fd.getMonth()+1)):'';
     const verBtn=`<button class="save" style="margin-top:8px;background:var(--surface-2);color:var(--ink);border:1px solid var(--line)" onclick="closeSheet('newcase');verTimeline('${sidE}')">🔍 Ver el caso</button>`;
     if(exist.fechaDescontado){
@@ -2920,7 +2929,7 @@ async function _ncBuscarCore(){
 function ncManual(){ if(ROL!=='owner'){ toast('Solo el dueño puede crear casos'); return; } ncForm({manual:true}); }
 function segpick(b){ b.parentElement.querySelectorAll('.seg-b').forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
 // Vence: arranca el próximo día hábil (si hoy es finde salta a lunes) + 2 días hábiles
-function _venc(){ const d=new Date(); d.setHours(0,0,0,0); while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1); let a=0; while(a<2){ d.setDate(d.getDate()+1); const dow=d.getDay(); if(dow!==0&&dow!==6)a++; } return d; }
+function _venc(){ const d=_hoyAR(); while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1); let a=0; while(a<2){ d.setDate(d.getDate()+1); const dow=d.getDay(); if(dow!==0&&dow!==6)a++; } return d; }
 function _fmtCorta(d){ return d?d.toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}):''; }
 function _fmtDMY(d){ const p=n=>String(n).padStart(2,'0'); return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
 function _isoDate(d){ const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
@@ -3020,7 +3029,7 @@ function searchGo(){
 function renderGrafico7d(){
   // Armar los últimos 7 días hábiles (Lun-Vie)
   const dias=[];
-  const cur=new Date(); cur.setHours(0,0,0,0);
+  const cur=_hoyAR();
   const tmp=new Date(cur);
   while(dias.length<7){ if(tmp.getDay()!==0&&tmp.getDay()!==6) dias.unshift(new Date(tmp)); tmp.setDate(tmp.getDate()-1); }
 
