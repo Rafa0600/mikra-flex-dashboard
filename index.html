@@ -2146,13 +2146,23 @@ function feedCard(c){
 function setHistFilter(f){ _histFilter=f; _histMore=false; renderHistorial(); }
 // ── Resumen de lo que volvió hoy a Mikra (para mandar por WhatsApp) ──
 // Por cada paquete: zona, nº de caso, valor y si hay que reembolsarlo (solo si antes se había descontado).
+// Transportista que tenía el paquete (guardado en el caso o leído de la venta por el userscript de choferes)
+function _choferCaso(r){ return (r&&r.chofer)||((_choferes[String(r&&r.shippingId)]||{}).chofer)||''; }
+// Segunda línea de cada paquete en los resúmenes: "Cancelado" + "· 🏍️ NOMBRE" si se sabe quién lo tenía
+function _tipoYChofer(g,F,x,X,Y,col,maxW){
+  g.fillStyle=col; g.fillText(x.tipo,X,Y);
+  if(!x.chofer) return;
+  const w=g.measureText(x.tipo).width; let t='· 🏍️ '+x.chofer; g.font=`700 26px ${F}`; g.fillStyle='#fbbf24';
+  while(t.length>4&&g.measureText(t).width>maxW-w-14) t=t.slice(0,-2)+'…';
+  g.fillText(t,X+w+12,Y);
+}
 function _recibidosHoy(){
   const hoy=new Date(), out=[];
   _reclamosMap.forEach(r=>{ const d=_parseFechaFlexible(r.fechaRecibido); if(d&&esMismoDia(d,hoy)) out.push({r,ts:d.getTime()}); });
   return out.sort((a,b)=>a.ts-b.ts).map(x=>{
     const r=x.r, desc=!!r.fechaDescontado, reemb=desc&&r.estado==='cerrado';
     return { id:String(r.id||''), zona:r.zona||r.comprador||'—', valor:Number(r.valor)||0,
-      tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado',
+      tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado', chofer:r.tipo==='driver_devolver'?_choferCaso(r):'',
       est: reemb?'ya':(desc?'reemb':'no') };   // reemb = hay que reembolsar · ya = ya reembolsado · no = nunca se descontó
   });
 }
@@ -2183,7 +2193,7 @@ function _recibidosImagen(L){
     const e=EST[x.est];
     g.font=`800 34px ${F}`; g.fillStyle='#7aa2ff'; g.fillText(x.id,P,y+44);
     g.font=`700 34px ${F}`; g.fillStyle='#ffffff'; g.fillText(cut(x.zona,500),P+130,y+44);
-    g.font=`600 28px ${F}`; g.fillStyle='#93a0b8'; g.fillText(x.tipo,P+130,y+86);
+    g.font=`600 28px ${F}`; _tipoYChofer(g,F,x,P+130,y+86,'#93a0b8',560);
     g.font=`800 36px ${F}`; g.fillStyle=x.est==='reemb'?'#ffffff':'#93a0b8'; g.textAlign='right'; g.fillText(fm(x.valor),W-P,y+44);
     g.font=`800 24px ${F}`; const tw=g.measureText(e[0]).width+32; pill(W-P-tw,y+60,tw,40,20,e[2]); g.fillStyle=e[1]; g.fillText(e[0],W-P-16,y+88); g.textAlign='left';
   });
@@ -2206,7 +2216,7 @@ function _descontadosHoy(){
   _reclamosMap.forEach(r=>{ const d=_parseFechaFlexible(r.fechaDescontado); if(d&&esMismoDia(d,hoy)) out.push(r); });
   const num=r=>Number(String(r.id||'').replace(/\D/g,''))||0;
   return out.sort((a,b)=>num(a)-num(b)).map(r=>({ id:String(r.id||''), zona:r.zona||r.comprador||'—', valor:Math.abs(Number(r.valor)||0),
-    tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado' }));
+    tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado', chofer:r.tipo==='driver_devolver'?_choferCaso(r):'' }));
 }
 function _descontadosImagen(L){
   const W=1080, P=56, RH=112, HEAD=300, FOOT=170, H=HEAD+L.length*RH+FOOT;
@@ -2230,7 +2240,7 @@ function _descontadosImagen(L){
     if(i%2===0) pill(P-16,y-6,W-2*P+32,RH-8,18,'#151c2b');
     g.font=`800 34px ${F}`; g.fillStyle='#7aa2ff'; g.fillText(x.id,P,y+44);
     g.font=`700 34px ${F}`; g.fillStyle='#ffffff'; g.fillText(cut(x.zona,520),P+130,y+44);
-    g.font=`700 28px ${F}`; g.fillStyle=tc[0]; g.fillText(x.tipo,P+130,y+86);
+    g.font=`700 28px ${F}`; _tipoYChofer(g,F,x,P+130,y+86,tc[0],600);
     g.font=`800 36px ${F}`; g.fillStyle='#ffffff'; g.textAlign='right'; g.fillText('-'+fm(x.valor),W-P,y+60); g.textAlign='left';
   });
   const tot=L.reduce((s,x)=>s+x.valor,0), yF=HEAD+L.length*RH+30;
@@ -2253,7 +2263,7 @@ function _reembolsadosHoy(){
     const d=_parseFechaFlexible(r.fechaCerrado); if(d&&esMismoDia(d,hoy)) out.push(r); });
   const num=r=>Number(String(r.id||'').replace(/\D/g,''))||0;
   return out.sort((a,b)=>num(a)-num(b)).map(r=>({ id:String(r.id||''), zona:r.zona||r.comprador||'—', valor:Math.abs(Number(r.valor)||0),
-    tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado' }));
+    tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado', chofer:r.tipo==='driver_devolver'?_choferCaso(r):'' }));
 }
 function _reembolsadosImagen(L){
   const totR=L.reduce((s,x)=>s+x.valor,0);
@@ -2278,7 +2288,7 @@ function _reembolsadosImagen(L){
     if(i%2===0) pill(P-16,y-6,W-2*P+32,RH-8,18,'#12261c');
     g.font=`800 34px ${F}`; g.fillStyle='#7aa2ff'; g.fillText(x.id,P,y+44);
     g.font=`700 34px ${F}`; g.fillStyle='#ffffff'; g.fillText(cut(x.zona,520),P+130,y+44);
-    g.font=`700 28px ${F}`; g.fillStyle=tc[0]; g.fillText(x.tipo,P+130,y+86);
+    g.font=`700 28px ${F}`; _tipoYChofer(g,F,x,P+130,y+86,tc[0],600);
     g.font=`800 36px ${F}`; g.fillStyle='#4ade80'; g.textAlign='right'; g.fillText('+'+fm(x.valor),W-P,y+60); g.textAlign='left';
   });
   let yF=HEAD+L.length*RH+30;
