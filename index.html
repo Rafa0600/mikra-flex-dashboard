@@ -2256,8 +2256,8 @@ function _reembolsadosHoy(){
     tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado' }));
 }
 function _reembolsadosImagen(L){
-  const desc=_descontadosHoy(), totD=desc.reduce((s,x)=>s+x.valor,0), totR=L.reduce((s,x)=>s+x.valor,0);
-  const W=1080, P=56, RH=112, HEAD=300, FOOT=170+(desc.length?250:0), H=HEAD+L.length*RH+FOOT;
+  const totR=L.reduce((s,x)=>s+x.valor,0);
+  const W=1080, P=56, RH=112, HEAD=300, FOOT=170, H=HEAD+L.length*RH+FOOT;
   const c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
   const F='system-ui,-apple-system,Segoe UI,Roboto,sans-serif', fm=v=>'$'+fmtMoney(v).replace(/^\$/,'');
   const cut=(t,max)=>{ if(g.measureText(t).width<=max) return t; while(t.length>1&&g.measureText(t+'…').width>max) t=t.slice(0,-1); return t+'…'; };
@@ -2285,15 +2285,6 @@ function _reembolsadosImagen(L){
   pill(P-16,yF,W-2*P+32,110,22,'#14532d');
   g.font=`800 40px ${F}`; g.fillStyle='#86efac'; g.fillText('Total reembolsado',P+10,yF+68);
   g.textAlign='right'; g.fillStyle='#ffffff'; g.fillText('+'+fm(totR),W-P-10,yF+68); g.textAlign='left';
-  if(desc.length){
-    // balance del día: lo que se descontó hoy contra lo que volvió
-    yF+=140; pill(P-16,yF,W-2*P+32,220,22,'#151c2b');
-    const fila=(y,txt,val,col,big)=>{ g.font=`${big?800:700} ${big?38:32}px ${F}`; g.fillStyle=big?'#ffffff':'#c9d3e3'; g.fillText(txt,P+10,y); g.textAlign='right'; g.fillStyle=col; g.fillText(val,W-P-10,y); g.textAlign='left'; };
-    fila(yF+56,'Descontado hoy','-'+fm(totD),'#f87171');
-    fila(yF+110,'Reembolsado hoy','+'+fm(totR),'#4ade80');
-    g.fillStyle='#283247'; g.fillRect(P+10,yF+136,W-2*P-20,2);
-    const neto=totR-totD; fila(yF+190,'Neto del día',(neto<0?'-':'+')+fm(Math.abs(neto)),neto<0?'#f87171':'#4ade80',true);
-  }
   return new Promise(res=>c.toBlob(res,'image/png'));
 }
 async function compartirReembolsados(){
