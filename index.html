@@ -684,6 +684,7 @@ const _LS_CLAVE='mikra_clave_stock';
 function _claveStock(){ try{ return localStorage.getItem(_LS_CLAVE)||''; }catch(e){ return ''; } }
 function pedirClaveStock(msg){
   const ov=document.getElementById('claveOv'); if(ov.classList.contains('on')) return;
+  if(document.getElementById('pin').classList.contains('on')){ setTimeout(()=>pedirClaveStock(msg),500); return; }   // primero el PIN
   document.getElementById('claveErr').textContent=msg||'';
   const i=document.getElementById('claveInput'); i.value='';
   ov.classList.add('on'); setTimeout(()=>{ try{i.focus();}catch(e){} },120);
