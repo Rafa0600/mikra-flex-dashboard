@@ -434,6 +434,16 @@
     </div>
   </div>
 
+  <div class="ov modal" id="claveOv">
+    <div class="pin-card">
+      <div class="pin-t">🔒 Clave de los casos</div>
+      <div class="pin-sub">La misma clave del stock (Ecom). Se pide una sola vez en este celular.</div>
+      <input id="claveInput" class="pin-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="clave" style="letter-spacing:2px;font-size:20px" onkeydown="if(event.key==='Enter')claveSubmit()">
+      <div class="pin-err" id="claveErr"></div>
+      <button class="save" id="claveBtn" onclick="claveSubmit()">Entrar</button>
+    </div>
+  </div>
+
   <div class="ov modal" id="confirm" onclick="if(event.target===this)cfNo()">
     <div class="pin-card">
       <div class="pin-t" id="cfTitle">¿Seguro?</div>
@@ -669,15 +679,40 @@ function _parseFechaFlexible(s){
 /* ══════════════════════════════════════════════════════════════════
    FETCH (snapshot + reclamos D1) — endpoints públicos con CORS *
 ══════════════════════════════════════════════════════════════════ */
+// Clave de los casos = la clave del stock (localStorage mikra_clave_stock, la misma de Pedidos/Control de Stock)
+const _LS_CLAVE='mikra_clave_stock';
+function _claveStock(){ try{ return localStorage.getItem(_LS_CLAVE)||''; }catch(e){ return ''; } }
+function pedirClaveStock(msg){
+  const ov=document.getElementById('claveOv'); if(ov.classList.contains('on')) return;
+  document.getElementById('claveErr').textContent=msg||'';
+  const i=document.getElementById('claveInput'); i.value='';
+  ov.classList.add('on'); setTimeout(()=>{ try{i.focus();}catch(e){} },120);
+}
+async function claveSubmit(){
+  const v=(document.getElementById('claveInput').value||'').trim(); if(!v) return;
+  const b=document.getElementById('claveBtn'); b.disabled=true; b.textContent='Probando…';
+  try{
+    const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=1',{headers:{'X-Clave-Stock':v},signal:_withTimeout(9000)});
+    if(r.status===401){ document.getElementById('claveErr').textContent='❌ Esa clave no es'; document.getElementById('claveInput').value=''; return; }
+    if(!r.ok) throw new Error('respondió '+r.status);
+    try{ localStorage.setItem(_LS_CLAVE,v); }catch(e){}
+    document.getElementById('claveOv').classList.remove('on');
+    toast('🔓 Listo'); cargarTodo();
+  }catch(e){ document.getElementById('claveErr').textContent='⚠️ No se pudo probar: '+e.message; }
+  finally{ b.disabled=false; b.textContent='Entrar'; }
+}
 function _gasReclamo(params){
   return new Promise(resolve=>{
     const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
     const url=GAS_RECLAMOS+'?'+qs;
-    fetch(url,{signal:_withTimeout(9000)}).then(r=>r.ok?r.json():null).then(d=>resolve(d))
+    const clave=_claveStock();
+    if(!clave){ pedirClaveStock(); resolve(null); return; }
+    fetch(url,{headers:{'X-Clave-Stock':clave},signal:_withTimeout(9000)})
+    .then(r=>{ if(r.status===401){ try{localStorage.removeItem(_LS_CLAVE);}catch(e){} pedirClaveStock('La clave guardada ya no sirve. Ingresala de nuevo.'); return null; } return r.ok?r.json():null; }).then(d=>resolve(d))
     .catch(()=>{ const cb='_gr'+Date.now()+'_'+Math.random().toString(36).slice(2,8); const sc=document.createElement('script'); /* cb único: varias en paralelo no se pisan */ const t=setTimeout(()=>{cleanup();resolve(null);},10000);
       function cleanup(){clearTimeout(t);delete window[cb];sc.remove();}
       window[cb]=d=>{cleanup();resolve(d);}; sc.onerror=()=>{cleanup();resolve(null);};
-      sc.src=url+'&callback='+cb; document.head.appendChild(sc); });
+      sc.src=url+'&clave='+encodeURIComponent(clave)+'&callback='+cb; document.head.appendChild(sc); });
   });
 }
 /* ══════════════════════════════════════════════════════════════════
@@ -808,10 +843,11 @@ async function fetchSnapshot(days=14){
 }
 // Transportista + aviso oficial de ML por envío: {sid:{chofer, aviso, avisoSub, eventos:[{l,tipo,reg:[]}]}}
 let _choferes={};
-async function _traerChoferes(){ try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
+async function _traerChoferes(){ const k=_claveStock(); if(!k) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:{'X-Clave-Stock':k},signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
 function _chofer(sh){ return sh&&_choferes[String(sh.id)]||null; }
 async function fetchReclamos(){
   const [d]=await Promise.all([_gasReclamo({action:'get_reclamos'}), _traerChoferes()]);
+  if(!d||!Array.isArray(d.records)) return _reclamosMap;   // sin respuesta / sin clave: no borrar lo que ya se ve
   _reclamosMap=new Map();
   (d&&d.records||[]).forEach(r=>{ if(r.shippingId) _reclamosMap.set(String(r.shippingId),r); });
   return _reclamosMap;
