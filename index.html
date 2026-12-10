@@ -507,6 +507,13 @@
     </div>
   </div>
 </div>
+<div class="ov modal" id="etqOv" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="tl-card" style="max-width:380px">
+    <div class="tl-top"><div><div class="tl-title" id="etqTit">🏷️ Etiqueta</div><div class="tl-sub">Copia de la etiqueta impresa</div></div><span class="x" onclick="document.getElementById('etqOv').classList.remove('on')">✕</span></div>
+    <div class="tl-scroll" style="background:#fff;padding:8px"><img id="etqImg" alt="Etiqueta" style="width:100%;display:block"></div>
+    <div style="display:flex;gap:8px;padding:10px 12px"><button class="abtn ab-blue" style="flex:1;text-align:center" onclick="compartirEtiqueta()">📤 Compartir / guardar</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <div class="map-modal" id="mapModal">
@@ -3287,14 +3294,31 @@ function exportEnviosHoyCSV(){
 }
 
 /* --- etiqueta / compartir / mapa --- */
-function verEtiqueta(sid,btn){
+// 🏷️ Etiqueta: la copia de la etiqueta FLEX YA IMPRESA, guardada en la nube por "subir_etiquetas.py"
+// (PC, cada 10 min, del índice de Etiquetas ML). A ML NO se le pide: una vez que salió no la da, y
+// pedirla antes de imprimir la marca como impresa en ML (desaparece de "para imprimir").
+let _etqBlob=null, _etqSid='';
+async function verEtiqueta(sid,btn){
+  sid=String(sid);
   if(btn){ btn._o=btn.innerHTML; btn.innerHTML='⏳'; btn.disabled=true; }
-  fetch('https://etiquetas-proxy.rafaelassir.workers.dev/?id='+sid).then(r=>r.json()).then(data=>{
-    if(btn){ btn.innerHTML=btn._o; btn.disabled=false; }
-    if(data&&data.pdf){ const bin=atob(data.pdf); const bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i); const blob=new Blob([bytes],{type:'application/pdf'}); window.open(URL.createObjectURL(blob),'_blank'); }
-    else toast(data&&data.error||'No hay etiqueta para '+sid);
-  }).catch(e=>{ if(btn){btn.innerHTML=btn._o;btn.disabled=false;} toast('Error: '+e.message); });
+  try{
+    const d=await _gasReclamo({action:'get_etiqueta',sid});
+    if(!d||!d.ok||!d.png){
+      const e=_shipById.get(sid), st=e?(e.shipping._state||''):'';
+      toast(st==='pendiente'?'🏷️ Todavía no se imprimió: aparece acá ~10 min después de imprimirla'
+        :'🏷️ No hay copia guardada de esta etiqueta (se guardan las impresas desde el 4/12)');
+      return;
+    }
+    const bin=atob(d.png), bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    _etqBlob=new Blob([bytes],{type:'image/png'}); _etqSid=sid;
+    const ov=document.getElementById('etqOv');
+    document.getElementById('etqImg').src=URL.createObjectURL(_etqBlob);
+    document.getElementById('etqTit').textContent='🏷️ Envío '+sid+(d.fecha?' · impresa para el '+d.fecha.split('-').reverse().slice(0,2).join('/'):'');
+    ov.classList.add('on');
+  }catch(e){ toast('Error: '+e.message); }
+  finally{ if(btn){ btn.innerHTML=btn._o; btn.disabled=false; } }
 }
+function compartirEtiqueta(){ if(_etqBlob) _compartirImagen(_etqBlob,'Etiqueta '+_etqSid+'.png'); }
 function compartirEnvio(sid){
   const e=_shipById.get(String(sid)); if(!e){ toast('Sin datos'); return; }
   const sh=e.shipping, o=(e.orders||[])[0]||{};
