@@ -486,7 +486,14 @@
     </div>
   </div>
 
-  <div class="ov sheet" id="grafico7d" onclick="if(event.target===this)closeSheet('grafico7d')">
+  <div class="ov sheet" id="ubic" onclick="if(event.target===this)closeSheet('ubic')">
+    <div class="sheet-card">
+      <div class="sheet-h"><span id="ubicTitle">📍 Ubicación</span> <span class="x" onclick="closeSheet('ubic')">✕</span></div>
+      <div id="ubicBody"></div>
+    </div>
+  </div>
+
+  <div class="ov sheet" id="grafico7d"onclick="if(event.target===this)closeSheet('grafico7d')">
     <div class="sheet-card">
       <div class="sheet-h">📊 Últimos 7 días <span class="x" onclick="closeSheet('grafico7d')">✕</span></div>
       <div id="grafico7dBody"></div>
@@ -1682,7 +1689,7 @@ function _ceHoyCard(r){
     <div class="pk-det">
       ${(r.notas&&ROL==='owner')?_notasBloque(r.notas):''}
       <div class="info"><span style="font-weight:800;color:var(--cambio)">${cam?'🔁 Cambio':'📬 Entrega'}</span> · ${esc(r.comprador||'—')}</div>
-      <div class="pk-btns"><button class="abtn ab-blue" onclick="verTimeline('${sid}')">🔍 Historial</button>${btn}${ROL==='log'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
+      <div class="pk-btns"><button class="abtn ab-blue" onclick="verTimeline('${sid}')">🔍 Historial</button><button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>${btn}${ROL==='log'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
     </div></div>`;
 }
 function _miniTimeline(sh){
@@ -2054,12 +2061,14 @@ function resolverCard(r){
   const needRefund=_needRefund(r);
   const _e=_shipById.get(sid);
   const _calleOk=_e&&!/\*\*/.test(calleDe(_e.shipping));
-  const dirLine=_calleOk?('<div class="info" style="cursor:pointer" onclick="verEnMapa(\''+esc(sid)+'\')">📍 <span class="addr">'+esc(calleDe(_e.shipping))+'</span>, '+esc(_e.shipping._zona||zonaDe(_e.shipping))+' <span style="color:var(--accent);font-size:11px;font-weight:700">· ver en mapa ›</span></div>')
-    :(r.direccion?('<div class="info">📍 '+esc(r.direccion)+'</div>'):(r.zona?('<div class="info">📍 '+esc(r.zona)+'</div>'):''));
+  const _verUb=' <span style="color:var(--accent);font-size:11px;font-weight:700">· ubicación ›</span>';
+  const dirLine=_calleOk?('<div class="info" style="cursor:pointer" onclick="ubicacionCaso(\''+esc(sid)+'\')">📍 <span class="addr">'+esc(calleDe(_e.shipping))+'</span>, '+esc(_e.shipping._zona||zonaDe(_e.shipping))+_verUb+'</div>')
+    :((r.direccion||r.zona)?('<div class="info" style="cursor:pointer" onclick="ubicacionCaso(\''+esc(sid)+'\')">📍 '+esc(r.direccion||r.zona)+_verUb+'</div>'):'');
   const _chN=r.chofer||(_choferes[sid]&&_choferes[sid].chofer)||'';
   const choferLine=_chN?'<div class="info">🏍️ '+esc(_chN)+'</div>':'';
   const ordenLine = ROL==='owner'&&r.orderId ? `<div class="info"><a href="https://vendedores.mercadolibre.com.ar/ventas/${esc(r.orderId)}/detalle" target="_blank" style="color:var(--accent);font-weight:750;font-size:12.5px;text-decoration:none">🔗 #${esc(r.orderId)}</a></div>` : '';
   let btns='<button class="abtn ab-blue" onclick="verTimeline(\''+sid+'\')">🔍 Historial</button>';
+  btns+='<button class="abtn ab-blue" onclick="ubicacionCaso(\''+sid+'\')">📍 Ubicación</button>';
   if(ROL==='log') btns+='<button class="abtn ab-amber" onclick="reclamar(\''+sid+'\')">📣 Reclamar</button>';
   if(ROL==='log'&&!needRefund){
     if(r.tipo==='entrega'){
@@ -3310,6 +3319,53 @@ function verEnMapa(sid){
   _mapFocusLabel=e?(calleDe(e.shipping)+', '+(e.shipping._zona||zonaDe(e.shipping))):'';
   mapStateFilter='all';   // mostrar todo al enfocar un envío específico
   abrirMapa();
+}
+/* --- 📍 Ubicación de un caso: el punto GPS que tiene ML del envío original (donde se entregó).
+   Sirve cuando la calle con altura no se encuentra. Abrir en Google Maps / cómo llegar / compartir. --- */
+const _LS_GPS='mikra_gps_casos';
+function _gpsCache(sid,v){ try{ const m=JSON.parse(localStorage.getItem(_LS_GPS)||'{}'); if(v===undefined) return m[sid]||null; m[sid]=v; localStorage.setItem(_LS_GPS,JSON.stringify(m)); }catch(e){} return v||null; }
+function _gpsDeEnvio(sh){
+  const ra=(sh&&sh.receiver_address)||{}; const lat=Number(ra.latitude), lng=Number(ra.longitude);
+  if(!lat||!lng) return null;
+  return {lat, lng, dir:_dirCompleta(sh), visitas:ra.geolocation_source==='geolocation-visits'};
+}
+let _ubic=null;
+async function ubicacionCaso(sid){
+  sid=String(sid); const r=_reclamosMap.get(sid)||{};
+  const caso=r.id?('#'+String(r.id).replace(/^#/,'')):'';
+  let g=null; const e=_shipById.get(sid);
+  if(e) g=_gpsDeEnvio(e.shipping);
+  if(!g) g=_gpsCache(sid);
+  if(!g && !/^MAN-/i.test(sid)){
+    toast('📍 Buscando la ubicación en ML…');
+    try{ const f=await _fetchEnvioML(sid); if(f) g=_gpsDeEnvio(f.shipping); }catch(err){}
+  }
+  if(g) _gpsCache(sid,g);
+  const dir=(g&&g.dir)||r.direccion||r.zona||'';
+  _ubic={sid, caso, g, dir, enApp:!!(e&&g)};
+  document.getElementById('ubicTitle').textContent='📍 Ubicación'+(caso?' · '+caso:'');
+  const q=g?`${g.lat},${g.lng}`:dir;
+  let html=`<div style="padding:4px 4px 12px;font-size:14px;font-weight:700;line-height:1.35">${esc(dir||'—')}</div>`;
+  html+= g
+    ? `<div style="padding:0 4px 12px;font-size:12.5px;color:var(--ok);font-weight:700">✅ Punto exacto de Mercado Libre${g.visitas?' (donde se entregó la compra)':''}</div>`
+    : `<div style="padding:0 4px 12px;font-size:12.5px;color:var(--amber);font-weight:700">⚠️ ML no tiene el punto GPS de este envío: se busca por la dirección escrita</div>`;
+  if(!q){ html+='<div class="menu-item">Sin dirección</div>'; }
+  else{
+    html+=`<a class="menu-item" style="color:inherit;text-decoration:none" target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}"><span class="e">🗺️</span>Abrir en Google Maps</a>`;
+    html+=`<a class="menu-item" style="color:inherit;text-decoration:none" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}"><span class="e">🧭</span>Cómo llegar</a>`;
+    html+=`<div class="menu-item" onclick="compartirUbicacion()"><span class="e">📤</span><div>Compartir ubicación<br><small style="color:var(--ink-3)">Manda el link del mapa (WhatsApp, etc.)</small></div></div>`;
+    if(_ubic.enApp) html+=`<div class="menu-item" onclick="closeSheet('ubic');verEnMapa('${esc(sid)}')"><span class="e">📌</span>Ver en el mapa de la app</div>`;
+  }
+  document.getElementById('ubicBody').innerHTML=html;
+  openSheet('ubic');
+}
+async function compartirUbicacion(){
+  const u=_ubic; if(!u) return;
+  const q=u.g?`${u.g.lat},${u.g.lng}`:u.dir;
+  const url='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+  const text=`📍 ${u.caso?u.caso+' · ':''}${u.dir}`;
+  try{ if(navigator.share){ await navigator.share({title:'Ubicación '+(u.caso||''), text, url}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(text+'\n'+url); toast('📋 Ubicación copiada (pegala en WhatsApp)'); }catch(e){ toast('No se pudo compartir'); }
 }
 function abrirMapa(){
   if(typeof L==='undefined'){ toast('🗺️ El mapa necesita internet (Leaflet)'); return; }
