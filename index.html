@@ -689,7 +689,13 @@ function _parseFechaFlexible(s){
 // Clave de los casos = la clave del stock (localStorage mikra_clave_stock, la misma de Pedidos/Control de Stock)
 const _LS_CLAVE='mikra_clave_stock';
 function _claveStock(){ try{ return localStorage.getItem(_LS_CLAVE)||''; }catch(e){ return ''; } }
+// La LOGÍSTICA no usa la clave del stock (es del dueño): entra con su PIN y la nube solo le deja lo suyo
+// (ver casos, recibido en logística, entregado). El dueño sigue con la clave del stock.
+function _esLog(){ return ROL==='log'; }
+function _hdrClave(){ return _esLog()?{'X-Clave-Log':_PIN_LOGISTICA}:{'X-Clave-Stock':_claveStock()}; }
+function _qsClave(){ return _esLog()?('&clave_log='+encodeURIComponent(_PIN_LOGISTICA)):('&clave='+encodeURIComponent(_claveStock())); }
 function pedirClaveStock(msg){
+  if(_esLog()) return;   // la logística nunca pide la clave del stock
   const ov=document.getElementById('claveOv'); if(ov.classList.contains('on')) return;
   if(document.getElementById('pin').classList.contains('on')){ setTimeout(()=>pedirClaveStock(msg),500); return; }   // primero el PIN
   document.getElementById('claveErr').textContent=msg||'';
@@ -713,14 +719,14 @@ function _gasReclamo(params){
   return new Promise(resolve=>{
     const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
     const url=GAS_RECLAMOS+'?'+qs;
-    const clave=_claveStock();
-    if(!clave){ pedirClaveStock(); resolve(null); return; }
-    fetch(url,{headers:{'X-Clave-Stock':clave},signal:_withTimeout(9000)})
-    .then(r=>{ if(r.status===401){ try{localStorage.removeItem(_LS_CLAVE);}catch(e){} pedirClaveStock('La clave guardada ya no sirve. Ingresala de nuevo.'); return null; } return r.ok?r.json():null; }).then(d=>resolve(d))
+    if(!_esLog()&&!_claveStock()){ pedirClaveStock(); resolve(null); return; }
+    fetch(url,{headers:_hdrClave(),signal:_withTimeout(9000)})
+    .then(r=>{ if(r.status===401&&!_esLog()){ try{localStorage.removeItem(_LS_CLAVE);}catch(e){} pedirClaveStock('La clave guardada ya no sirve. Ingresala de nuevo.'); return null; }
+      if(r.status===403){ toast('🔒 Eso lo hace solo el dueño'); return null; } return r.ok?r.json():null; }).then(d=>resolve(d))
     .catch(()=>{ const cb='_gr'+Date.now()+'_'+Math.random().toString(36).slice(2,8); const sc=document.createElement('script'); /* cb único: varias en paralelo no se pisan */ const t=setTimeout(()=>{cleanup();resolve(null);},10000);
       function cleanup(){clearTimeout(t);delete window[cb];sc.remove();}
       window[cb]=d=>{cleanup();resolve(d);}; sc.onerror=()=>{cleanup();resolve(null);};
-      sc.src=url+'&clave='+encodeURIComponent(clave)+'&callback='+cb; document.head.appendChild(sc); });
+      sc.src=url+_qsClave()+'&callback='+cb; document.head.appendChild(sc); });
   });
 }
 /* ══════════════════════════════════════════════════════════════════
@@ -851,7 +857,7 @@ async function fetchSnapshot(days=14){
 }
 // Transportista + aviso oficial de ML por envío: {sid:{chofer, aviso, avisoSub, eventos:[{l,tipo,reg:[]}]}}
 let _choferes={};
-async function _traerChoferes(){ const k=_claveStock(); if(!k) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:{'X-Clave-Stock':k},signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
+async function _traerChoferes(){ if(!_esLog()&&!_claveStock()) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:_hdrClave(),signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
 function _chofer(sh){ return sh&&_choferes[String(sh.id)]||null; }
 async function fetchReclamos(){
   const [d]=await Promise.all([_gasReclamo({action:'get_reclamos'}), _traerChoferes()]);
@@ -3231,11 +3237,14 @@ function cambiarRol(){
   pedirPin('Cambiar de rol','Poné tu PIN', (v)=>{
     if(v===_PIN_OWNER){ ROL='owner'; } else if(v===_PIN_LOGISTICA){ ROL='log'; } else { toast('PIN incorrecto'); return; }
     _guardarRol(); aplicarRol(); renderHoy(); toast(ROL==='owner'?'👑 Modo Dueño':'🏍️ Modo Logística');
+    if(ROL==='log'&&!_reclamosMap.size) cargarTodo();   // venía de dueño sin clave: ahora la logística sí los ve
   }, true);
 }
 function aplicarRol(){
   // La logística ve todo (Hoy/A resolver/Historial) pero sin acciones sensibles ni menú de exportar.
   if(ROL==='owner') sincronizarCatalogoBg();
+  // logística: nunca la clave del stock. Si no había casos (antes se los negaba la nube sin esa clave), recargar.
+  if(ROL==='log') document.getElementById('claveOv').classList.remove('on');
   renderResolver(); renderHistorial();
   // Logística: solo Hoy + Tareas (Historial queda en el menú ☰). Dueño: Tareas está en el menú ☰.
   const vis = ROL==='log' ? ['hoy','tar'] : ['hoy','res','rep','hist'];
