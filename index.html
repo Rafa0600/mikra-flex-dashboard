@@ -1429,7 +1429,7 @@ function _reprogCard(i){
     <div class="pk-right"><span class="state ${badge}">${esc(motivo)}</span></div>
     <span class="chev">›</span></div>
     <div class="pk-det">
-      <div class="info" style="cursor:pointer" onclick="verEnMapa('${sid}')">📍 <span class="addr">${esc(calle)}</span>, ${esc(zona)} <span style="color:var(--accent);font-size:11px;font-weight:700">· ver en mapa ›</span></div>
+      <div class="info" style="cursor:pointer" onclick="ubicacionCaso('${sid}')">📍 <span class="addr">${esc(calle)}</span>, ${esc(zona)} <span style="color:var(--accent);font-size:11px;font-weight:700">· ubicación ›</span></div>
       <div class="info">👤 ${esc(comprador)} ${cuentaBadge}</div>
       ${_chofer(sh)&&_chofer(sh).chofer?`<div class="info">🏍️ ${esc(_chofer(sh).chofer)}</div>`:''}
       ${afectaReputacion(sh)?'<div class="info" style="color:var(--devolver);font-weight:800">⚠️ Afectó la reputación</div>':''}
@@ -1437,6 +1437,7 @@ function _reprogCard(i){
       <div class="pk-btns">
         <button class="abtn ab-blue" onclick="verTimeline('${sid}')">🔍 Historial</button>
         <button class="abtn ab-blue" onclick="verEtiqueta('${sid}',this)">🏷️ Etiqueta</button>
+        <button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>
         <button class="abtn ab-grey" onclick="compartirEnvio('${sid}')">📤 Compartir</button>
         ${ROL==='log'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}
         ${(ROL==='owner'&&ventaId)?`<button class="abtn ab-green" onclick="window.open('https://vendedores.mercadolibre.com.ar/ventas/${esc(ventaId)}/detalle','_blank')">🛒 Ver venta${cn?' · '+esc(cn):''}</button>`:''}
@@ -1756,12 +1757,12 @@ function hoyCard(i){
       <div class="pk-sub">📍 <span class="calle">${esc(calle)}</span></div></div>
     <span class="state ${stt[1]}">${stt[0]}</span><span class="chev">›</span></div>
     <div class="pk-det">
-      <div class="info" style="cursor:pointer" onclick="verEnMapa('${sid}')">📍 <span class="addr">${esc(calle)}</span>, ${esc(sh._zona)} <span style="color:var(--accent);font-size:11px;font-weight:700">· ver en mapa ›</span></div>
+      <div class="info" style="cursor:pointer" onclick="ubicacionCaso('${sid}')">📍 <span class="addr">${esc(calle)}</span>, ${esc(sh._zona)} <span style="color:var(--accent);font-size:11px;font-weight:700">· ubicación ›</span></div>
       ${ordenLine}
       <div class="info">👤 ${esc(comprador)} ${rep}</div>
       ${_chofer(sh)&&_chofer(sh).chofer?`<div class="info">🏍️ ${esc(_chofer(sh).chofer)}</div>`:''}
       ${_miniTimeline(sh)}
-      ${ROL==='log'&&sh._state!=='entregado'?`<div class="pk-btns"><button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button></div>`:''}
+      <div class="pk-btns"><button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>${ROL==='log'&&sh._state!=='entregado'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
       <button class="moreb" onclick="tgo(this)"><span>⋯</span> Más opciones</button>
       <div class="pk-acts">
         <button class="abtn ab-green" onclick="verTimeline('${sid}')">🔍 Historial</button>
@@ -2666,7 +2667,7 @@ function verTimeline(sid){
   _logGet(sid).forEach(ev=>{ if(rec&&rec.fechaCerrado&&_tipoLog(ev.label)==='cerrado') return; evs.push({ts:ev.ts||0, dtStr:ev.ts?fmtDHAR(new Date(ev.ts).toISOString()):'', label:ev.label, dot:ev.dot||'c-gray'}); });
   evs.sort((a,b)=>(a.ts||0)-(b.ts||0));   // orden cronológico único
   const _cf=(rec&&rec.fechaAlta)?_parseFechaFlexible(rec.fechaAlta):null; const _ct=_cf?_cf.getTime():0;  // ts del caso creado
-  let html=repHtml;
+  let html=`<button class="abtn ab-blue" style="width:100%;text-align:center;margin-bottom:12px" onclick="closeSheet('timeline');ubicacionCaso('${esc(String(sid))}')">📍 Ubicación · abrir en Google Maps / compartir</button>`+repHtml;
   // Bloque "Pedido" con imagen/nombre/color/talle — solo para dueño y con envío en snapshot
   if(ROL==='owner' && e){ html += _pedidoHTML(sh, e.orders||[]); }
   if(!sh&&rec&&!_historiaCaso(rec)) html+='<div class="info" style="margin-bottom:12px">Sin datos de envío en el snapshot (caso manual o viejo).</div>';
