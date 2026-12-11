@@ -3502,6 +3502,25 @@ function pintarMapa(){
 document.getElementById('dselT') && (document.getElementById('dselT').textContent=dselLabel());
 arrancar();     // usa el rol guardado, o pide el PIN si no hay sesión
 cargarTodo();
+// ── Link directo a un envío (desde Mensajería): ?envio=<nº de envío> → abre su historial ──
+// Si no está en los envíos recientes (ni en un caso), lo trae de Mercado Libre (cualquiera de las 2 cuentas).
+(async function abrirEnvioLink(){
+  const sid=(new URLSearchParams(location.search).get('envio')||'').replace(/\D/g,''); if(!sid) return;
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}       // recargar no lo vuelve a abrir
+  const espera=async(fn,ms)=>{ const t0=Date.now(); while(!fn()&&Date.now()-t0<ms) await new Promise(r=>setTimeout(r,200)); return fn(); };
+  await espera(()=>!document.getElementById('pin').classList.contains('on'),600000);   // primero el PIN, si lo pide
+  const esta=()=>_shipById.has(sid)||_reclamosMap.has(sid);
+  if(!esta()) await espera(()=>esta()||_datosFrescos,15000);                         // los datos del servidor
+  if(!esta()){
+    toast('🔎 Buscando el envío en Mercado Libre…');
+    const d=await _fetchEnvioML(sid).catch(()=>null);
+    if(!(d&&d.shipping)){ toast('No encontré el envío #'+sid); return; }
+    const id=String(d.shipping.id);
+    if(!_shipById.has(id)) _shipById.set(id,{shipping:d.shipping,orders:d.order&&d.order.id?[d.order]:[]});
+    return verTimeline(id);
+  }
+  verTimeline(sid);
+})();
 // ── Datos siempre al día, sin tocar nada ──
 // Con la app a la vista: si lo último bajado de Cloudflare tiene +3 min, se vuelve a bajar.
 // Si además el servidor tiene +10 min (fuera del horario del cron), se le pide que consulte
