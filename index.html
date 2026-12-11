@@ -1974,6 +1974,8 @@ function renderResolver(){
     const nSel=_selSet.size;
     const visSel=items.filter(r=>_selSet.has(String(r.shippingId))).length;
     const todosMarcados=items.length>0 && visSel===items.length;
+    // 💸 Descontar solo si entre los marcados hay alguno sin descontar
+    const hayDesc=[..._selSet].some(sid=>{ const r=_reclamosMap.get(String(sid)); return r&&_descontable(r); });
     html+='<div class="selbar sb2">'
       +'<span class="sb-count">'+nSel+' seleccionados</span>'
       +'<div class="sb-row">'
@@ -1983,8 +1985,8 @@ function renderResolver(){
       +'</div>'
       +(nSel?'<div class="sb-acts">'
         +'<button class="sb-a sb-cp" onclick="copiarSel()">📋 Copiar Excel</button>'
-        +'<button class="sb-a sb-desc" onclick="selDescontar()">💸 Descontar</button>'
-        +'<button class="sb-a sb-reem" onclick="selReembolsar()">💵 Reembolsar</button>'
+        +(hayDesc?'<button class="sb-a sb-desc" onclick="selDescontar()">💸 Descontar</button>':'')
+        +'<button class="sb-a sb-reem"'+(hayDesc?'':' style="grid-column:1 / -1"')+' onclick="selReembolsar()">💵 Reembolsar</button>'
         +'<button class="sb-a sb-rec" onclick="selRecibir()">📥 Recibí</button>'
         +'<button class="sb-a sb-arc" onclick="selArchivar()">🗃️ Archivar</button>'
       +'</div>':'')
