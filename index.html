@@ -1703,7 +1703,7 @@ function _ceHoyCard(r){
     <div class="pk-det">
       ${(r.notas&&ROL==='owner')?_notasBloque(r.notas):''}
       <div class="info"><span style="font-weight:800;color:var(--cambio)">${cam?'🔁 Cambio':'📬 Entrega'}</span> · ${esc(r.comprador||'—')}</div>
-      <div class="pk-btns"><button class="abtn ab-blue" onclick="verTimeline('${sid}')">🔍 Historial</button><button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>${btn}${ROL==='log'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
+      <div class="pk-btns"><button class="abtn ab-blue" onclick="verTimeline('${sid}')">🔍 Historial</button><button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>${_btnsDuenoCaso(r)}${btn}${ROL==='log'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
     </div></div>`;
 }
 function _miniTimeline(sh){
@@ -2083,6 +2083,7 @@ function resolverCard(r){
   const ordenLine = ROL==='owner'&&r.orderId ? `<div class="info"><a href="https://vendedores.mercadolibre.com.ar/ventas/${esc(r.orderId)}/detalle" target="_blank" style="color:var(--accent);font-weight:750;font-size:12.5px;text-decoration:none">🔗 #${esc(r.orderId)}</a></div>` : '';
   let btns='<button class="abtn ab-blue" onclick="verTimeline(\''+sid+'\')">🔍 Historial</button>';
   btns+='<button class="abtn ab-blue" onclick="ubicacionCaso(\''+sid+'\')">📍 Ubicación</button>';
+  btns+=_btnsDuenoCaso(r);
   if(ROL==='log') btns+='<button class="abtn ab-amber" onclick="reclamar(\''+sid+'\')">📣 Reclamar</button>';
   if(ROL==='log'&&!needRefund){
     if(r.tipo==='entrega'){
@@ -2680,7 +2681,13 @@ function verTimeline(sid){
   _logGet(sid).forEach(ev=>{ if(rec&&rec.fechaCerrado&&_tipoLog(ev.label)==='cerrado') return; evs.push({ts:ev.ts||0, dtStr:ev.ts?fmtDHAR(new Date(ev.ts).toISOString()):'', label:ev.label, dot:ev.dot||'c-gray'}); });
   evs.sort((a,b)=>(a.ts||0)-(b.ts||0));   // orden cronológico único
   const _cf=(rec&&rec.fechaAlta)?_parseFechaFlexible(rec.fechaAlta):null; const _ct=_cf?_cf.getTime():0;  // ts del caso creado
-  let html=`<button class="abtn ab-blue" style="width:100%;text-align:center;margin-bottom:12px" onclick="closeSheet('timeline');ubicacionCaso('${esc(String(sid))}')">📍 Ubicación · abrir en Google Maps / compartir</button>`+repHtml;
+  let html=`<button class="abtn ab-blue" style="width:100%;text-align:center;margin-bottom:12px" onclick="closeSheet('timeline');ubicacionCaso('${esc(String(sid))}')">📍 Ubicación · abrir en Google Maps / compartir</button>`;
+  if(ROL==='owner'&&rec){
+    const dirC=(sh&&_dirCompleta(sh))||rec.direccion||'';
+    if(dirC) html+=`<div class="info" style="margin:-4px 0 10px;font-size:13px;line-height:1.35">📍 <b>${esc(dirC)}</b></div>`;
+    const bd=_btnsDuenoCaso(rec); if(bd) html+=`<div class="pk-btns" style="margin:0 0 12px">${bd}</div>`;
+  }
+  html+=repHtml;
   // Bloque "Pedido" con imagen/nombre/color/talle — solo para dueño y con envío en snapshot
   if(ROL==='owner' && e){ html += _pedidoHTML(sh, e.orders||[]); }
   if(!sh&&rec&&!_historiaCaso(rec)) html+='<div class="info" style="margin-bottom:12px">Sin datos de envío en el snapshot (caso manual o viejo).</div>';
@@ -3306,7 +3313,7 @@ async function verEtiqueta(sid,btn){
     if(!d||!d.ok||!d.png){
       const e=_shipById.get(sid), st=e?(e.shipping._state||''):'';
       toast(st==='pendiente'?'🏷️ Todavía no se imprimió: aparece acá ~10 min después de imprimirla'
-        :'🏷️ No hay copia guardada de esta etiqueta (se guardan las impresas desde el 4/12)');
+        :'🏷️ No hay copia guardada de esta etiqueta (hay copia de las FLEX impresas desde el 14/10)');
       return;
     }
     const bin=atob(d.png), bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
@@ -3317,6 +3324,15 @@ async function verEtiqueta(sid,btn){
     ov.classList.add('on');
   }catch(e){ toast('Error: '+e.message); }
   finally{ if(btn){ btn.innerHTML=btn._o; btn.disabled=false; } }
+}
+// Solo DUEÑO: 💬 abre el chat de esa venta en la app Mensajería · 🏷️ la etiqueta del envío original del caso
+function abrirMensaje(orderId,cuenta){ window.open('https://rafa0600.github.io/Mensajeria/?venta='+encodeURIComponent(orderId)+'&cuenta='+encodeURIComponent(cuenta||''),'_blank'); }
+function _btnsDuenoCaso(r){
+  if(ROL!=='owner'||!r) return '';
+  const sid=String(r.shippingId||''); let h='';
+  if(r.orderId) h+=`<button class="abtn ab-blue" onclick="abrirMensaje('${esc(String(r.orderId))}','${esc(r.cuenta||'')}')">💬 Mensaje</button>`;
+  if(/^\d+$/.test(sid)) h+=`<button class="abtn ab-grey" onclick="verEtiqueta('${esc(sid)}',this)">🏷️ Etiqueta${r.tipo==='cambio'||r.tipo==='entrega'?' original':''}</button>`;
+  return h;
 }
 function compartirEtiqueta(){ if(_etqBlob) _compartirImagen(_etqBlob,'Etiqueta '+_etqSid+'.png'); }
 function compartirEnvio(sid){
