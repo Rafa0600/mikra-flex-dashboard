@@ -1830,6 +1830,7 @@ function vistaReclamo(r){
   if(est==='entregado'){ if(tipo==='entrega') return {ic:['📬','ic-ok'],st:['ENTREGADO','b-ok'],border:'s-ok',line:'📬 Entregado · confirmar y cerrar',lc:'l-ok'}; return {ic:['📬','ic-ok'],st:['ENTREGADO','b-ok'],border:'s-ok',line:'📬 Entregado al comprador',lc:'l-ok'}; }
   if(est==='archivado') return {ic:['🗃️','ic-desc'],st:['ARCHIVADO','b-desc'],border:'s-desc',line:'🗃️ Archivado',lc:'l-desc'};
   if(est==='descontado') return {ic:['💸','ic-desc'],st:['DESCONTADO','b-desc'],border:'s-desc',line:'💸 Descontado',lc:'l-desc'};
+  if((est==='en_deposito'||est==='entregado_repartidor')&&r.fechaDescontado) return {ic:['📦','ic-log'],st:['EN LOGÍSTICA','b-log'],border:'s-log',line:'🏍️ En logística · ya se había descontado: cuando llegue a Mikra → 💵 reembolsar',lc:'l-log'};
   if(est==='en_deposito'||est==='entregado_repartidor') return {ic:['📦','ic-log'],st:['EN LOGÍSTICA','b-log'],border:'s-log',line:'🏍️ En logística · viene a Mikra',lc:'l-log'};
   if(tipo==='cambio'||tipo==='entrega') return {ic:['🔁','ic-cam'],st:[tipo==='entrega'?'ENTREGA':'CAMBIO','b-cam'],border:'s-cam',line:'🔁 '+(tipo==='entrega'?'Entrega a coordinar':'Retirar / traer a Mikra'),lc:'l-cam'};
   if(tipo==='driver_devolver') return {ic:['↩️','ic-dev'],st:['A DEVOLVER','b-dev'],border:'s-dev',line:'❌ Cancelado · falta que vuelva a Mikra',lc:'l-dev'};
@@ -1922,16 +1923,47 @@ function _resListaHtml(){
     const enTodos=resolverItems().filter(_resQMatch).length;
     info=`<div class="rq-info">${items.length} caso${items.length===1?'':'s'}${_resFilter!=='todos'&&enTodos>items.length?` · <a onclick="setResFilter('todos')">ver ${enTodos} en Todos</a>`:''}${_resTrayendo?' · buscando artículos de casos viejos…':''}</div>`;
   }
-  if(!items.length) return info+'<div class="empty">'+(_resPalabras().length?'No encontré nada con eso.':'Sin casos en este filtro.')+'</div>';
-  return info+items.map(r=>resolverCard(r)).join('');
+  const viejos=_resPalabras().length?_resViejosMatch():[];
+  const secViejos=viejos.length?`<div class="rq-info" style="margin-top:16px">📁 ${viejos.length>=40?'Los 40 más nuevos de los ':''}casos ya resueltos que coinciden · tocá para ver la cronología</div>`+viejos.map(_resCardViejo).join(''):'';
+  if(!items.length) return info+(secViejos?'<div class="empty" style="padding:14px 0">Ningún caso abierto con eso.</div>'+secViejos:'<div class="empty">'+(_resPalabras().length?'No encontré nada con eso.':'Sin casos en este filtro.')+'</div>');
+  return info+items.map(r=>resolverCard(r)).join('')+secViejos;
+}
+// Casos resueltos (cerrados/archivados/recibidos…) que coinciden con la búsqueda: más nuevos primero, hasta 40
+function _resViejosMatch(){
+  const out=[]; _reclamosMap.forEach(r=>{ if(!esActivo(r)&&_resQMatch(r)) out.push(r); });
+  const t=r=>{ const f=_parseFechaFlexible(r.fechaAlta); return f?f.getTime():0; };
+  return out.sort((a,b)=>t(b)-t(a)).slice(0,40);
+}
+function _resCardViejo(r){
+  const v=vistaReclamo(r), sid=esc(String(r.shippingId)), a=_resArticulos(r);
+  const f0=_parseFechaFlexible(r.fechaAlta), f=f0&&_arWall(f0), fecha=f?f.getDate()+'/'+(f.getMonth()+1)+'/'+String(f.getFullYear()).slice(2):'';
+  const art=a.length?`<div class="pk-art">📦 ${a.map(_resMark).join('<br>📦 ')}</div>`:(r.notas?`<div class="pk-art">📝 ${_resMark(String(r.notas))}</div>`:'');
+  return `<div class="pk ${v.border}" data-sid="${sid}"><div class="pk-row" onclick="verTimeline('${sid}')">
+    <span class="pk-ic pk-ic-sm ${v.ic[1]}">${v.ic[0]}</span>
+    <div class="pk-main"><div class="pk-zona"><span class="z">${_resMark(r.zona||r.comprador||'—')}</span></div>
+      <div class="pk-sub"><span class="pk-caseid">#${esc(String(r.id||'').replace(/^#/,''))}</span>${fecha?' · '+fecha:''}${r.comprador?' · '+_resMark(String(r.comprador)):''}</div>${art}</div>
+    <div class="pk-right"><span class="state ${v.st[1]}">${v.st[0]}</span></div><span class="chev">›</span></div></div>`;
 }
 // Casos más viejos que el snapshot (14 días) no tienen el pedido: se traen de Mercado Libre una sola vez
 let _resTrayendo=false;
 async function _resCompletarArticulos(){
   if(_resTrayendo||!_resPalabras().length) return;
-  const faltan=resolverItems().filter(r=>{ const sid=String(r.shippingId); return /^\d{8,}$/.test(sid)&&!_shipById.get(sid)&&!_resArtCache.has(sid); });
-  if(!faltan.length) return;
+  const sinArt=r=>{ const sid=String(r.shippingId); return /^\d{8,}$/.test(sid)&&!_shipById.get(sid)&&!_resArtCache.has(sid); };
+  const faltanAbiertos=resolverItems().filter(sinArt);
+  const _t=r=>{ const f=_parseFechaFlexible(r.fechaAlta); return f?f.getTime():0; };
+  let faltanViejos=[]; _reclamosMap.forEach(r=>{ if(!esActivo(r)&&sinArt(r)) faltanViejos.push(r); });
+  faltanViejos.sort((a,b)=>_t(b)-_t(a));
+  if(!faltanAbiertos.length&&!faltanViejos.length) return;
   _resTrayendo=true; _resPintarLista();
+  // resueltos de los últimos 60 días: lo que guardó Cloudflare (sin preguntarle a Mercado Libre)
+  if(faltanViejos.length){
+    try{ _snapViejoProm=_snapViejoProm||fetch(SNAPSHOT_URL+'?action=get_snapshot&days=60',{signal:_withTimeout(60000)}).then(x=>x.json());
+      const d=await _snapViejoProm; const m=new Map(); (d.envios||[]).forEach(e=>{ if(e.shipping&&(e.orders||[]).length) m.set(String(e.shipping.id),e.orders); });
+      faltanViejos=faltanViejos.filter(r=>{ const o=m.get(String(r.shippingId)); if(o){ _resArtCache.set(String(r.shippingId),_artsDe(o)); return false; } return true; });
+    }catch(e){ _snapViejoProm=null; }
+    _resPintarLista();
+  }
+  const faltan=faltanAbiertos.concat(faltanViejos.slice(0,150));   // los más viejos todavía: a Mercado Libre, una sola vez (queda guardado)
   for(let i=0;i<faltan.length;i+=3){
     await Promise.all(faltan.slice(i,i+3).map(async r=>{
       const sid=String(r.shippingId);
@@ -1942,6 +1974,7 @@ async function _resCompletarArticulos(){
         _resArtCache.set(sid,_artsDe(ords));
       }catch(e){ _resArtCache.set(sid,[]); }
     }));
+    if(i%15===12) _resPintarLista();   // ir mostrando lo que ya encontró
   }
   try{ const o={}; _resArtCache.forEach((v,k)=>{ if(v&&v.length) o[k]=v; }); localStorage.setItem('mikra_res_art',JSON.stringify(o)); }catch(e){}
   _resTrayendo=false; _resPintarLista();
@@ -2149,6 +2182,9 @@ function resolverCard(r){
   }else if(needRefund){
     // reembolsar es plata: solo el dueño (la logística no ve este botón)
     if(ROL==='owner') btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'cerrado\',\'Reembolsado y cerrado\')">💵 Reembolsé y cerrar</button>';
+  }else if(r.fechaDescontado&&r.estado!=='descontado'){
+    // ya descontado y la logística lo tiene (o lo reabrió al escanearlo): al llegar → REEMBOLSAR. Nunca "Descontar" otra vez
+    btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'recibido\',\'Volvió a Mikra · a reembolsar\')">📥 Volvió a Mikra (reembolsar)</button>';
   }else if(r.estado==='descontado'){
     btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'recibido\',\'Volvió a Mikra\')">📥 Volvió a Mikra</button>';
     btns+='<button class="abtn ab-grey" onclick="accion(\''+sid+'\',\'cerrado\',\'Caso cerrado\')">🔒 Cerrar</button>';
