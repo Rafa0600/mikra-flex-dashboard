@@ -542,7 +542,7 @@
 ══════════════════════════════════════════════════════════════════ */
 const SNAPSHOT_URL = 'https://mikra-envios-snapshot.rafaelassir.workers.dev';
 const GAS_RECLAMOS = 'https://mikra-reclamos-api.rafaelassir.workers.dev';
-const _PIN_OWNER = '9148', _PIN_LOGISTICA = '1234';
+const _PIN_OWNER = '9148';   // el PIN de la LOGÍSTICA no está acá: vive en Cloudflare (secreto CLAVE_LOG) y se guarda en su celu al entrar
 const sellerToCuenta = { '667099747':'Mikra', '215796327':'Chaya' };
 const cuentaToSeller = { 'Mikra':'667099747', 'Chaya':'215796327' };
 const cuentaColor = { Mikra:'mikra', Chaya:'chaya' };
@@ -699,8 +699,16 @@ function _claveStock(){ try{ return localStorage.getItem(_LS_CLAVE)||''; }catch(
 // La LOGÍSTICA no usa la clave del stock (es del dueño): entra con su PIN y la nube solo le deja lo suyo
 // (ver casos, recibido en logística, entregado). El dueño sigue con la clave del stock.
 function _esLog(){ return ROL==='log'; }
-function _hdrClave(){ return _esLog()?{'X-Clave-Log':_PIN_LOGISTICA}:{'X-Clave-Stock':_claveStock()}; }
-function _qsClave(){ return _esLog()?('&clave_log='+encodeURIComponent(_PIN_LOGISTICA)):('&clave='+encodeURIComponent(_claveStock())); }
+const _LS_CLAVE_LOG='_v2_clave_log';
+function _claveLog(){ try{ return localStorage.getItem(_LS_CLAVE_LOG)||''; }catch(e){ return ''; } }
+function _setClaveLog(v){ try{ v?localStorage.setItem(_LS_CLAVE_LOG,v):localStorage.removeItem(_LS_CLAVE_LOG); }catch(e){} }
+function _hdrClave(){ return _esLog()?{'X-Clave-Log':_claveLog()}:{'X-Clave-Stock':_claveStock()}; }
+function _qsClave(){ return _esLog()?('&clave_log='+encodeURIComponent(_claveLog())):('&clave='+encodeURIComponent(_claveStock())); }
+// Comprueba el PIN de la logística en la nube → 'ok' | 'mal' | 'bloqueado' | 'error'
+async function _verificarPinLog(v){
+  try{ const r=await fetch(GAS_RECLAMOS+'?action=ping',{headers:{'X-Clave-Log':v},signal:_withTimeout(9000)});
+    return r.ok?'ok':r.status===401?'mal':r.status===429?'bloqueado':'error'; }catch(e){ return 'error'; }
+}
 function pedirClaveStock(msg){
   if(_esLog()) return;   // la logística nunca pide la clave del stock
   const ov=document.getElementById('claveOv'); if(ov.classList.contains('on')) return;
@@ -730,8 +738,10 @@ function _gasReclamo(params){
     const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
     const url=GAS_RECLAMOS+'?'+qs;
     if(!_esLog()&&!_claveStock()){ pedirClaveStock(); resolve(null); return; }
+    if(_esLog()&&!_claveLog()){ _pedirPinLog(); resolve(null); return; }   // logística sin PIN guardado: pedirlo (una vez)
     fetch(url,{headers:_hdrClave(),signal:_withTimeout(9000)})
-    .then(r=>{ if(r.status===401&&!_esLog()){ try{localStorage.removeItem(_LS_CLAVE);}catch(e){} pedirClaveStock('La clave guardada ya no sirve. Ingresala de nuevo.'); return null; }
+    .then(r=>{ if(r.status===401&&_esLog()){ _setClaveLog(''); _pedirPinLog('El PIN cambió'); return null; }
+      if(r.status===401&&!_esLog()){ try{localStorage.removeItem(_LS_CLAVE);}catch(e){} pedirClaveStock('La clave guardada ya no sirve. Ingresala de nuevo.'); return null; }
       if(r.status===403){ toast('🔒 Eso lo hace solo el dueño'); return null; } return r.ok?r.json():null; }).then(d=>resolve(d))
     .catch(()=>{ const cb='_gr'+Date.now()+'_'+Math.random().toString(36).slice(2,8); const sc=document.createElement('script'); /* cb único: varias en paralelo no se pisan */ const t=setTimeout(()=>{cleanup();resolve(null);},10000);
       function cleanup(){clearTimeout(t);delete window[cb];sc.remove();}
@@ -867,7 +877,7 @@ async function fetchSnapshot(days=14){
 }
 // Transportista + aviso oficial de ML por envío: {sid:{chofer, aviso, avisoSub, eventos:[{l,tipo,reg:[]}]}}
 let _choferes={};
-async function _traerChoferes(){ if(!_esLog()&&!_claveStock()) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:_hdrClave(),signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
+async function _traerChoferes(){ if(!_esLog()&&!_claveStock()) return; if(_esLog()&&!_claveLog()) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:_hdrClave(),signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
 function _chofer(sh){ return sh&&_choferes[String(sh.id)]||null; }
 async function fetchReclamos(){
   const w0=_recWrites;
@@ -1237,7 +1247,7 @@ function autoCerrarViejos(){
     r.estado='cerrado';
     const sid=String(r.shippingId); if(_autoCerrados.has(sid)) return; _autoCerrados.add(sid);
     _logEvento(sid,'🔒 Cerrado automático (+15 días descontado)','c-desc');
-    _gasReclamo({action:'update_reclamo',shippingId:r.shippingId,estado:'cerrado',motivo:'auto15'}).catch(()=>{});
+    if(ROL==='owner') _gasReclamo({action:'update_reclamo',shippingId:r.shippingId,estado:'cerrado',motivo:'auto15'}).catch(()=>{});
   });
 }
 // Auto-cierre por entrega: si el envío de ML figura como entregado y el caso es de
@@ -1253,7 +1263,7 @@ function autoCerrarEntregados(){
       r.estado='cerrado';
       const sid=String(r.shippingId); if(_autoCerrados.has(sid)) return; _autoCerrados.add(sid);
       _logEvento(sid,'🔒 Cerrado automático · entregado por ML','c-desc');
-      _gasReclamo({action:'update_reclamo',shippingId:r.shippingId,estado:'cerrado',motivo:'auto_entregado'}).catch(()=>{});
+      if(ROL==='owner') _gasReclamo({action:'update_reclamo',shippingId:r.shippingId,estado:'cerrado',motivo:'auto_entregado'}).catch(()=>{});
     }
   });
 }
@@ -2809,18 +2819,40 @@ function cfYes(){ const cb=_cfCb; document.getElementById('confirm').classList.r
 function cfNo(){ document.getElementById('confirm').classList.remove('on'); _cfCb=null; }
 function _guardarRol(){ try{ localStorage.setItem('_v2_rol',ROL); }catch(e){} }
 // Login: PIN una sola vez → define el rol y queda guardado hasta cerrar sesión
+// PIN → dueño (se compara acá) o logística (lo comprueba la nube; queda guardado en el celu y no se vuelve a pedir)
+function _entrarConPin(v, otraVez, msgOk){
+  if(v===_PIN_OWNER){ ROL='owner'; _guardarRol(); aplicarRol(); renderHoy(); toast(msgOk?'👑 Modo Dueño':'👑 Dueño'); if(!_reclamosMap.size) cargarTodo(); return; }
+  if(!v){ otraVez('PIN incorrecto'); return; }
+  toast('⏳ Comprobando el PIN…');
+  _verificarPinLog(v).then(r=>{
+    if(r==='ok'){ _setClaveLog(v); ROL='log'; _guardarRol(); aplicarRol(); renderHoy(); toast(msgOk?'🏍️ Modo Logística':'🏍️ Logística'); cargarTodo(); }
+    else otraVez(r==='mal'?'PIN incorrecto':r==='bloqueado'?'Demasiados intentos: esperá un rato':'No se pudo comprobar (¿sin señal?)');
+  });
+}
 function iniciarLogin(){
   pedirPin('Ingresá tu PIN','Poné tu PIN para entrar', function check(v){
-    if(v===_PIN_OWNER||v===_PIN_LOGISTICA){ ROL=(v===_PIN_OWNER)?'owner':'log'; _guardarRol(); aplicarRol(); renderHoy(); toast(ROL==='owner'?'👑 Dueño':'🏍️ Logística'); }
-    else { pedirPin('PIN incorrecto','Probá de nuevo', check, false); }
+    _entrarConPin(v, msg=>pedirPin(msg,'Probá de nuevo', check, false));
+  }, false);
+}
+// Logística sin PIN guardado (o el dueño lo cambió en Cloudflare): pedirlo UNA vez
+function _pedirPinLog(motivo){
+  if(!_esLog()) return;
+  const pin=document.getElementById('pin'); if(pin&&pin.classList.contains('on')) return;
+  pedirPin(motivo||'Ingresá tu PIN', 'Se pide una sola vez en este celu', function check(v){
+    if(v===_PIN_OWNER){ _entrarConPin(v, ()=>{}); return; }
+    toast('⏳ Comprobando el PIN…');
+    _verificarPinLog(v).then(r=>{
+      if(r==='ok'){ _setClaveLog(v); toast('🏍️ Listo'); cargarTodo(); }
+      else pedirPin(r==='mal'?'PIN incorrecto':r==='bloqueado'?'Demasiados intentos: esperá un rato':'No se pudo comprobar (¿sin señal?)','Probá de nuevo', check, false);
+    });
   }, false);
 }
 function arrancar(){
   let saved=''; try{ saved=localStorage.getItem('_v2_rol')||''; }catch(e){}
-  if(saved==='owner'||saved==='log'){ ROL=saved; aplicarRol(); }
+  if(saved==='owner'||saved==='log'){ ROL=saved; aplicarRol(); if(ROL==='log'&&!_claveLog()) _pedirPinLog(); }
   else iniciarLogin();
 }
-function cerrarSesion(){ try{ localStorage.removeItem('_v2_rol'); }catch(e){} ROL='log'; closeSheet('menu'); iniciarLogin(); }
+function cerrarSesion(){ try{ localStorage.removeItem('_v2_rol'); }catch(e){} _setClaveLog(''); ROL='log'; closeSheet('menu'); iniciarLogin(); }
 
 /* ══════════════════════════════════════════════════════════════════
    SHEETS genéricas
@@ -3069,7 +3101,9 @@ async function _ncBuscarCore(){
             : (exist.fechaDescontado
                 ? `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','recibido','Volvió a Mikra · a reembolsar')">📥 Volvió a Mikra (reembolsar)</button>`
                 : `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','recibido','Recibido en Mikra')">📥 Recibí en Mikra (cerrar caso)</button>`))
-        : (exist.tipo==='entrega'
+        : (_needRefund(exist)||exist.estado===(exist.tipo==='entrega'?'entregado':'en_deposito')
+            ? `<div class="info" style="margin-top:10px;text-align:center">✓ Ya está marcado${exist.estado==='en_deposito'?' como recibido en logística':exist.estado==='entregado'?' como entregado':' (volvió a Mikra)'}</div>`
+            : exist.tipo==='entrega'
             ? `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','entregado','Entrega confirmada por logística')">✅ Confirmé entrega</button>`
             : `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','en_deposito','Recibido en logística')">📥 Recibí en logística</button>`)
       }
@@ -3089,7 +3123,9 @@ async function _ncBuscarCore(){
         ${pedBox}
         ${ROL==='owner'
           ? `<button class="save" onclick="closeSheet('newcase');accion('${sidE}','recibido','Volvió a Mikra · a reembolsar')">📥 Volvió a Mikra (reembolsar)</button>`
-          : `<button class="save" onclick="closeSheet('newcase');accion('${sidE}','en_deposito','Recibido en logística')">📥 Recibí en logística</button>`}
+          : (exist.estado==='cerrado'&&exist.motivoCierre==='auto15'
+              ? `<button class="save" onclick="closeSheet('newcase');accion('${sidE}','en_deposito','Recibido en logística')">📥 Recibí en logística</button>`
+              : `<div class="info" style="margin-top:10px;text-align:center">Avisale al dueño que llegó este paquete.</div>`)}
         ${verBtn}`;
     } else {
       done.innerHTML=`<div class="found"><div class="found-h">ℹ️ Este envío ya tuvo un caso y está resuelto</div>
@@ -3310,9 +3346,7 @@ try{ if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations()
 function cambiarRol(){
   closeSheet('menu');
   pedirPin('Cambiar de rol','Poné tu PIN', (v)=>{
-    if(v===_PIN_OWNER){ ROL='owner'; } else if(v===_PIN_LOGISTICA){ ROL='log'; } else { toast('PIN incorrecto'); return; }
-    _guardarRol(); aplicarRol(); renderHoy(); toast(ROL==='owner'?'👑 Modo Dueño':'🏍️ Modo Logística');
-    if(ROL==='log'&&!_reclamosMap.size) cargarTodo();   // venía de dueño sin clave: ahora la logística sí los ve
+    _entrarConPin(v, msg=>toast(msg), true);
   }, true);
 }
 function aplicarRol(){
