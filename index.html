@@ -403,7 +403,7 @@
     <button class="icobtn" title="Mapa" onclick="abrirMapa()">🗺️</button>
     <button class="icobtn" title="Escanear / Nuevo caso" onclick="openSheet('newcase')">📷</button>
     <button class="icobtn" title="Menú" onclick="openSheet('menu')">☰</button>
-    <div class="daymenu" id="daymenu"></div>
+    <div class="daymenu" id="daymenu" onclick="event.stopPropagation()"></div>
   </div>
 
   <div class="body" id="body">
@@ -722,7 +722,10 @@ async function claveSubmit(){
   }catch(e){ document.getElementById('claveErr').textContent='⚠️ No se pudo probar: '+e.message; }
   finally{ b.disabled=false; b.textContent='Entrar'; }
 }
+let _recWrites=0;   // cuenta escrituras de casos: una lista de casos pedida antes de un cambio no lo pisa al llegar
 function _gasReclamo(params){
+  const _esEscritura=/^(update|add|delete|set)_/.test(String(params&&params.action||''));
+  if(_esEscritura) _recWrites++;
   return new Promise(resolve=>{
     const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
     const url=GAS_RECLAMOS+'?'+qs;
@@ -734,7 +737,7 @@ function _gasReclamo(params){
       function cleanup(){clearTimeout(t);delete window[cb];sc.remove();}
       window[cb]=d=>{cleanup();resolve(d);}; sc.onerror=()=>{cleanup();resolve(null);};
       sc.src=url+_qsClave()+'&callback='+cb; document.head.appendChild(sc); });
-  });
+  }).finally(()=>{ if(_esEscritura) _recWrites++; });
 }
 /* ══════════════════════════════════════════════════════════════════
    CATÁLOGO / IMÁGENES (portado de resumen.html)
@@ -867,8 +870,10 @@ let _choferes={};
 async function _traerChoferes(){ if(!_esLog()&&!_claveStock()) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:_hdrClave(),signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
 function _chofer(sh){ return sh&&_choferes[String(sh.id)]||null; }
 async function fetchReclamos(){
+  const w0=_recWrites;
   const [d]=await Promise.all([_gasReclamo({action:'get_reclamos'}), _traerChoferes()]);
   if(!d||!Array.isArray(d.records)) return _reclamosMap;   // sin respuesta / sin clave: no borrar lo que ya se ve
+  if(_recWrites!==w0) return _reclamosMap;   // hubo un cambio mientras bajaba: esta lista es vieja (la próxima recarga trae todo)
   _reclamosMap=new Map();
   (d&&d.records||[]).forEach(r=>{ if(r.shippingId) _reclamosMap.set(String(r.shippingId),r); });
   return _reclamosMap;
@@ -888,6 +893,12 @@ async function _fetchEnvioML(num){
   for(let i=0;i<CUENTAS.length;i++){ if(!tokens[i])continue;
     const o=await _mlGet(CUENTAS[i],tokens[i],'/api/orders/'+num);
     if(o){ const shipId=o.shipping&&o.shipping.id; if(shipId){ const d=await _mlGet(CUENTAS[i],tokens[i],'/api/shipments/'+shipId); if(d&&d.id) return {shipping:d,order:o,cuentaNombre:CUENTAS[i].nombre}; } }
+  }
+  for(let i=0;i<CUENTAS.length;i++){ if(!tokens[i])continue;
+    const pk=await _mlGet(CUENTAS[i],tokens[i],'/api/packs/'+num);
+    const oid=pk&&Array.isArray(pk.orders)&&pk.orders[0]&&pk.orders[0].id;
+    if(oid){ const o=await _mlGet(CUENTAS[i],tokens[i],'/api/orders/'+oid); const shipId=(o&&o.shipping&&o.shipping.id)||(pk.shipment&&pk.shipment.id);
+      if(shipId){ const d=await _mlGet(CUENTAS[i],tokens[i],'/api/shipments/'+shipId); if(d&&d.id) return {shipping:d,order:o||{},cuentaNombre:CUENTAS[i].nombre}; } }
   }
   return null;
 }
@@ -1014,7 +1025,7 @@ function _diasConEnvios(){
   const hoy=_hoyAR();
   // Ventana: 14 días atrás hasta 3 días adelante (cubre entregas futuras prometidas)
   for(let i=-14; i<=3; i++){
-    const dia=new Date(hoy.getTime()+i*86400000); dia.setHours(0,0,0,0);
+    const dia=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()+i);   // sin sumar ms: los días de 23/25 h salteaban fechas
     if(flex.some(e=>esEntregaParaFecha(e.shipping,dia))) out.add(dia.getTime());
   }
   return out;
@@ -1079,7 +1090,10 @@ function _mergeSnap(prev, nuevo){
   (prev.envios||[]).forEach(e=>{ const sid=e.shipping&&String(e.shipping.id); if(!sid||seen.has(sid)) return; if(_tsRelevante(e)<corte) return; out.push(e); seen.add(sid); });
   return { updated_at: nuevo.updated_at||prev.updated_at, count: out.length, envios: out };
 }
-function _renderTodo(){ updFresh(); renderHoy(); renderResolver(); renderReprog(); renderHistorial(); renderTareas(); actualizarBadges(); }
+// Actualización de fondo: si estás escribiendo en el buscador de A resolver, solo se repinta la lista
+// (rearmar todo cerraba el teclado a mitad de la búsqueda)
+function _renderResolverFondo(){ const a=document.activeElement; if(a&&a.id==='res-q'&&document.getElementById('res-list')){ _resCount=resolverItems().length; _resPintarLista(); } else renderResolver(); }
+function _renderTodo(){ updFresh(); renderHoy(); _renderResolverFondo(); renderReprog(); renderHistorial(); renderTareas(); actualizarBadges(); }
 // Tras crear/cambiar un caso: refrescar TODAS las vistas que muestran casos (Hoy incluye cambios/entregas)
 function _refrescarCasos(){ renderHoy(); renderResolver(); renderHistorial(); renderTareas(); actualizarBadges(); }
 // Aplica un snapshot recién bajado (mergeado con lo que había) y lo guarda en caché
@@ -1193,7 +1207,7 @@ async function cargarTodo(){
   const csSnap=_lsGet(_LS_SNAP), csRec=_lsGet(_LS_REC);
   if(csSnap&&csSnap.envios){ _commitSnapshot(csSnap); }
   if(Array.isArray(csRec)){ _reclamosMap=new Map(); csRec.forEach(r=>{ if(r.shippingId)_reclamosMap.set(String(r.shippingId),r); }); }
-  if(csSnap||csRec){ autoCerrarViejos(); autoCerrarEntregados(); _renderTodo(); }
+  if(csSnap||csRec){ _renderTodo(); }   // los cierres automáticos NO con la caché (puede ser vieja): van al llegar lo del servidor
 
   // ── 2. Datos del servidor (barra visible mientras llegan) ──
   _syncIni();
@@ -1232,6 +1246,7 @@ function autoCerrarEntregados(){
   _reclamosMap.forEach(r=>{
     if(!esActivo(r)) return;
     if(r.tipo!=='demorado') return;
+    if(r.fechaDescontado||r.estado==='descontado') return;   // ya descontado: no se cierra solo (si no, se salteaba el reembolso)
     const e=_shipById.get(String(r.shippingId));
     const sh=e&&e.shipping;
     if(sh&&sh.status_history&&sh.status_history.date_delivered){
@@ -1269,7 +1284,7 @@ async function _autoDetectarDevoluciones(){
 
   // Fase 2: shipped_log del worker — captura los que ML borró o que desaparecieron del API
   try {
-    const logData=await fetch(`${SNAPSHOT_URL}?action=get_shipped_log`).then(r=>r.ok?r.json():null).catch(()=>null);
+    const logData=await fetch(`${SNAPSHOT_URL}?action=get_shipped_log`,{signal:_withTimeout(15000)}).then(r=>r.ok?r.json():null).catch(()=>null);
     (logData&&logData.items||[]).forEach(item=>{
       const sid=String(item.shipping_id||'');
       if(_reclamosMap.has(sid)) return;                         // ya tiene caso
@@ -1475,7 +1490,10 @@ function cerrarTar(){
   try{ if(history.state&&history.state.mikraTar){ history.back(); return; } }catch(e){}   // el popstate la cierra
   _tarSel=null; renderTareas();
 }
-window.addEventListener('popstate',()=>{ if(_tarSel){ _tarSel=null; renderTareas(); } });
+window.addEventListener('popstate',()=>{
+  // "atrás" (o ✕) cerró el MAPA y volvimos al estado del detalle de Tareas: el detalle sigue abierto
+  try{ if(history.state&&history.state.mikraTar) return; }catch(e){}
+  if(_tarSel){ _tarSel=null; renderTareas(); } });
 // Conteo CABA / Provincia de los envíos del día (y cuántos faltan entregar)
 function _geoDia(items){ const g={caba:0,prov:0,cabaFalta:0,provFalta:0}; (items||[]).forEach(i=>{ const c=(i.shipping._zona||'').startsWith('CABA'), falta=i.shipping._state!=='entregado'; if(c){g.caba++; if(falta)g.cabaFalta++;} else {g.prov++; if(falta)g.provFalta++;} }); return g; }
 // Filtro CABA / Provincia de Hoy (null = todos). Tocar de nuevo el mismo lo saca.
@@ -1496,7 +1514,7 @@ function _enCurso(r){ return r.estado==='en_deposito'||r.estado==='entregado_rep
 function _tareasGrupos(){
   const act=[]; _reclamosMap.forEach(r=>{ if(esActivo(r)) act.push(r); });
   const orden=(a,b)=>{ const fa=_parseFechaFlexible(a.fechaAlta), fb=_parseFechaFlexible(b.fechaAlta); return (fb?fb.getTime():0)-(fa?fa.getTime():0); };   // más reciente primero
-  const tipo=t=>act.filter(r=>r.tipo===t&&!_enCurso(r)).sort(orden);
+  const tipo=t=>act.filter(r=>r.tipo===t&&!_enCurso(r)&&!_needRefund(r)).sort(orden);
   const dias=_reprogGrupos(), owner=ROL==='owner';
   return [
     {k:'rep',    sec:'ml',  ico:'🚚', cls:'tc-amber', tit:'Sin entregar / reprogramados', que:'Mercado Libre todavía no los da por entregados. Tocá un día para ver cuáles.', items:dias.reduce((t,d)=>t.concat(d.items),[]), dias, card:_reprogCard},
@@ -1662,7 +1680,10 @@ function renderHoy(){
 // Sección plegable: arranca cerrada (solo el resumen) y recuerda si la abriste.
 let _ceAbierto=(()=>{ try{ return localStorage.getItem('_v2_ce_open')==='1'; }catch(e){ return false; } })();
 function toggleCE(){ _ceAbierto=!_ceAbierto; try{ localStorage.setItem('_v2_ce_open',_ceAbierto?'1':'0'); }catch(e){} renderHoy(); }
-function _ceVencido(r){ const f=_parseFechaFlexible(r.fechaEstimada); if(!f) return false; return _diaAR(f).getTime()<_hoyAR().getTime(); }
+function _ceVencido(r){
+  const m=String(r.fechaEstimada||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m){ const v=new Date(+m[3],+m[2]-1,+m[1]); return !isNaN(v)&&v.getTime()<_hoyAR().getTime(); }
+  const f=_parseFechaFlexible(r.fechaEstimada); if(!f) return false; return _diaAR(f).getTime()<_hoyAR().getTime(); }
 function _mismoDia(a,b){ return !!(a&&b)&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate(); }
 // Solo los CARGADOS el día que se está mirando (Hoy, o el lunes con lo cargado el finde).
 // Los de días anteriores NO van acá: están en Tareas.
@@ -1688,6 +1709,8 @@ function _ceHoyCard(r){
     btn=cam
       ?('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'recibido\',\'Recibido en Mikra\')">📥 Recibí en Mikra</button>')
       :('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'cerrado\',\'Entrega verificada\')">✅ Confirmar entrega</button>');
+  }else if(_needRefund(r)||r.estado===(cam?'en_deposito':'entregado')){
+    btn='';   // ya lo marcó (o ya volvió a Mikra): no se ofrece de nuevo
   }else{
     btn=cam
       ?('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'en_deposito\',\'Recibido en logística\')">📥 Recibí en logística</button>')
@@ -1825,7 +1848,7 @@ function resMatch(r,f){
   if(f==='todos')return true;
   if(f==='reembolsar')return _needRefund(r);
   // A descontar = cancelaciones/demorados no descontados y con 7+ días (antes de eso puede volver)
-  if(f==='descontar')return !_needRefund(r)&&r.estado!=='descontado'&&(r.tipo==='driver_devolver'||r.tipo==='demorado')&&(diasCaso(r)>=7);
+  if(f==='descontar')return !_needRefund(r)&&r.estado!=='descontado'&&!r.fechaDescontado&&(r.tipo==='driver_devolver'||r.tipo==='demorado')&&(diasCaso(r)>=7);
   if(f==='devolver')return r.tipo==='driver_devolver';
   if(f==='cambio')return r.tipo==='cambio';
   if(f==='entrega')return r.tipo==='entrega';
@@ -1930,14 +1953,21 @@ function _lineaExcel(r){ const _f0=_parseFechaFlexible(r.fechaAlta), f=_f0&&_arW
 function copiarCaso(sid){ const r=_reclamosMap.get(String(sid)); if(!r)return; navigator.clipboard?.writeText(_lineaExcel(r)).then(()=>toast('📋 '+r.id+' copiado (pegá en Excel)')).catch(()=>toast('No se pudo copiar')); }
 function copiarSel(){ if(!_selSet.size){ toast('No seleccionaste ninguno'); return; } const ls=[]; _selSet.forEach(sid=>{ const r=_reclamosMap.get(String(sid)); if(r)ls.push(_lineaExcel(r)); }); navigator.clipboard?.writeText(ls.join('\n')).then(()=>toast('📋 '+ls.length+' casos copiados para Excel')).catch(()=>toast('No se pudo copiar')); }
 // Acciones masivas — cada una es una función independiente para poder tenerlas en la selbar.
+let _masivaCorriendo=false;
 function _accionMasivaGen(estado,label,warning){
+  if(_masivaCorriendo){ toast('⏳ Todavía se está guardando lo anterior'); return; }
   if(!_selSet.size){ toast('No seleccionaste ninguno'); return; }
   const ids=[..._selSet];
   confirmar(label+' '+ids.length+' casos — ¿seguro?', warning||'', async ()=>{
-    let ok=0;
-    await Promise.all(ids.map(sid=>{ const r=_reclamosMap.get(String(sid)); if(!r)return Promise.resolve(); return _gasReclamo({action:'update_reclamo',shippingId:sid,estado}).then(res=>{ if(res&&res.ok){ const now=new Date().toISOString(); r.estado=estado; if(estado==='descontado'&&!r.fechaDescontado)r.fechaDescontado=now; if(estado==='cerrado'&&!r.fechaDescontado&&_needRefundLike(r))r.fechaDescontado=now; _logDeAccion(sid,estado,label); ok++; } }); }));
-    _selMode=false; _selSet.clear();
-    toast('✓ '+ok+' casos '+label.toLowerCase());
+    if(_masivaCorriendo) return; _masivaCorriendo=true;
+    let ok=0; const fallaron=[];
+    try{
+      await Promise.all(ids.map(sid=>{ if(!_reclamosMap.get(String(sid)))return Promise.resolve(); return _gasReclamo({action:'update_reclamo',shippingId:sid,estado}).then(res=>{
+        if(res&&res.ok){ _marcarLocal(_reclamosMap.get(String(sid)), estado); _logDeAccion(sid,estado,label); ok++; } else fallaron.push(String(sid)); }); }));
+    } finally { _masivaCorriendo=false; }
+    _selSet.clear();
+    if(fallaron.length){ fallaron.forEach(sid=>_selSet.add(sid)); toast('⚠️ '+fallaron.length+' no se guardaron (quedaron marcados, probá de nuevo) · '+ok+' ok'); }
+    else { _selMode=false; toast('✓ '+ok+' casos '+label.toLowerCase()); }
     _refrescarCasos();
   });
 }
@@ -1948,8 +1978,19 @@ function selDescontar(){
     if(!_selSet.size){ toast('Todos los marcados ya estaban descontados'); return; }
     toast('Saqué '+ya.length+' que ya estaban descontados'); }
   _accionMasivaGen('descontado','Descontar','<span style="color:var(--devolver);font-weight:800">⚠️ Esta acción no se puede revertir fácilmente</span>'); }
-function selReembolsar(){ _accionMasivaGen('cerrado','Reembolsar y cerrar','<span style="color:var(--devolver);font-weight:800">⚠️ Esta acción no se puede revertir fácilmente</span>'); }
-function selRecibir(){ _accionMasivaGen('recibido','Marcar como recibido en Mikra',''); }
+function _sacarDeSel(noVa, msgTodos, msgAlgunos){
+  const fuera=[..._selSet].filter(sid=>{ const r=_reclamosMap.get(String(sid)); return !r||noVa(r); });
+  if(!fuera.length) return true;
+  fuera.forEach(sid=>_selSet.delete(sid)); renderResolver();
+  if(!_selSet.size){ toast(msgTodos); return false; }
+  toast('Saqué '+fuera.length+' '+msgAlgunos); return true;
+}
+function selReembolsar(){
+  if(!_sacarDeSel(r=>!_needRefund(r),'Ninguno de los marcados es para reembolsar','que no eran para reembolsar')) return;
+  _accionMasivaGen('cerrado','Reembolsar y cerrar','<span style="color:var(--devolver);font-weight:800">⚠️ Esta acción no se puede revertir fácilmente</span>'); }
+function selRecibir(){
+  if(!_sacarDeSel(r=>r.estado==='recibido'||r.estado==='entregado','Todos los marcados ya estaban recibidos','que ya estaban recibidos')) return;
+  _accionMasivaGen('recibido','Marcar como recibido en Mikra',''); }
 function selArchivar(){ _accionMasivaGen('archivado','Archivar',''); }
 function renderResolver(){
   const cont=document.getElementById('v-res');
@@ -1976,6 +2017,7 @@ function renderResolver(){
     const todosMarcados=items.length>0 && visSel===items.length;
     // 💸 Descontar solo si entre los marcados hay alguno sin descontar
     const hayDesc=[..._selSet].some(sid=>{ const r=_reclamosMap.get(String(sid)); return r&&_descontable(r); });
+    const hayReem=[..._selSet].some(sid=>{ const r=_reclamosMap.get(String(sid)); return r&&_needRefund(r); });
     html+='<div class="selbar sb2">'
       +'<span class="sb-count">'+nSel+' seleccionados</span>'
       +'<div class="sb-row">'
@@ -1985,8 +2027,8 @@ function renderResolver(){
       +'</div>'
       +(nSel?'<div class="sb-acts">'
         +'<button class="sb-a sb-cp" onclick="copiarSel()">📋 Copiar Excel</button>'
-        +(hayDesc?'<button class="sb-a sb-desc" onclick="selDescontar()">💸 Descontar</button>':'')
-        +'<button class="sb-a sb-reem"'+(hayDesc?'':' style="grid-column:1 / -1"')+' onclick="selReembolsar()">💵 Reembolsar</button>'
+        +(hayDesc?'<button class="sb-a sb-desc"'+(hayReem?'':' style="grid-column:1 / -1"')+' onclick="selDescontar()">💸 Descontar</button>':'')
+        +(hayReem?'<button class="sb-a sb-reem"'+(hayDesc?'':' style="grid-column:1 / -1"')+' onclick="selReembolsar()">💵 Reembolsar</button>':'')
         +'<button class="sb-a sb-rec" onclick="selRecibir()">📥 Recibí</button>'
         +'<button class="sb-a sb-arc" onclick="selArchivar()">🗃️ Archivar</button>'
       +'</div>':'')
@@ -2016,7 +2058,7 @@ function _lineaEntregaOriginal(r, e){
   if(!d||isNaN(d)) return '';
   d=_diaAR(d);
   const hoy=_hoyAR();
-  const dias=Math.floor((hoy.getTime()-d.getTime())/86400000);
+  const dias=Math.round((hoy.getTime()-d.getTime())/86400000);
   const p=n=>String(n).padStart(2,'0');
   const fecha=`${p(d.getDate())}/${p(d.getMonth()+1)}`;
   let txt;
@@ -2088,7 +2130,8 @@ function resolverCard(r){
   btns+=_btnsDuenoCaso(r);
   if(ROL==='log') btns+='<button class="abtn ab-amber" onclick="reclamar(\''+sid+'\')">📣 Reclamar</button>';
   if(ROL==='log'&&!needRefund){
-    if(r.tipo==='entrega'){
+    if(r.estado===(r.tipo==='entrega'?'entregado':'en_deposito')){ /* ya lo marcó: no se ofrece de nuevo */ }
+    else if(r.tipo==='entrega'){
       btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'entregado\',\'Entrega confirmada por logística\')">✅ Confirmé entrega</button>';
     }else{
       btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'en_deposito\',\'Recibido en logística\')">📥 Recibí en logística</button>';
@@ -2146,8 +2189,8 @@ function reabrir(sid){
   const r=_reclamosMap.get(String(sid)); const tuvoDesc=r&&r.fechaDescontado;
   const sub=(r?esc(r.id)+' · '+esc(r.comprador||''):('#'+sid))+(tuvoDesc?'<br><span style="color:var(--ok);font-weight:800">💵 Se marca como reembolsado (le devolvés lo descontado) y vuelve a A resolver</span>':'<br>Vuelve a A resolver.');
   confirmar('Reabrir caso — ¿seguro?', sub, async ()=>{
-    const res=await _gasReclamo({action:'update_reclamo',shippingId:sid,estado:'pendiente'});
-    if(res&&res.ok){ if(r)r.estado='pendiente'; _logEvento(sid, tuvoDesc?'💵 Reembolsado · caso reabierto':'↩️ Caso reabierto', tuvoDesc?'c-green':'c-orange'); toast('✓ Caso reabierto'); _refrescarCasos(); }
+    const res=await _gasReclamo(Object.assign({action:'update_reclamo',shippingId:sid,estado:'pendiente'}, tuvoDesc?{reset_desc:'1'}:{}));
+    if(res&&res.ok){ const rr=_reclamosMap.get(String(sid))||r; if(rr){ rr.estado='pendiente'; if(tuvoDesc){ rr.fechaDescontado=''; rr.fechaRecibido=''; rr.fechaCerrado=''; rr.motivoCierre=''; } } _logEvento(sid, tuvoDesc?'💵 Reembolsado · caso reabierto':'↩️ Caso reabierto', tuvoDesc?'c-green':'c-orange'); toast('✓ Caso reabierto'); _refrescarCasos(); }
     else toast('⚠️ No se pudo reabrir');
   });
 }
@@ -2322,7 +2365,7 @@ async function compartirDescontados(){
 // (cerrados hoy, con descuento y recibidos; no cuenta los cerrados solos a los 15 días)
 function _reembolsadosHoy(){
   const hoy=Date.now(), out=[];
-  _reclamosMap.forEach(r=>{ if(r.estado!=='cerrado'||!r.fechaDescontado||!r.fechaRecibido||r.motivoCierre==='auto15') return;
+  _reclamosMap.forEach(r=>{ if(r.estado!=='cerrado'||!r.fechaDescontado||!(r.fechaRecibido||r.fechaEntregado)||r.motivoCierre==='auto15') return;
     const d=_parseFechaFlexible(r.fechaCerrado); if(d&&esMismoDia(d,hoy)) out.push(r); });
   const num=r=>Number(String(r.id||'').replace(/\D/g,''))||0;
   return out.sort((a,b)=>num(a)-num(b)).map(r=>({ id:String(r.id||''), zona:r.zona||r.comprador||'—', valor:Math.abs(Number(r.valor)||0),
@@ -2512,7 +2555,8 @@ function _recImagen(L){
 function _parseRegFecha(t,anio){
   const M={ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,set:8,oct:9,nov:10,dic:11};
   const m=String(t||'').toLowerCase().match(/(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{1,2}):(\d{2})/); if(!m||M[m[2]]==null) return null;
-  const d=new Date(anio,M[m[2]],+m[1],+m[3],+m[4]); return isNaN(d)?null:d;
+  const d=new Date(Date.UTC(anio,M[m[2]],+m[1],+m[3]+3,+m[4]));   // hora de Argentina (UTC-3)
+  return isNaN(d)?null:d;
 }
 // Historia del envío en ML: {entrega: fecha prometida, ev:[[ts,texto],…]}. Mezcla el estado del envío
 // con lo que muestra la página de la venta (muy cerca, ausente…). Se guarda en el caso porque ML la borra al cancelar.
@@ -2524,7 +2568,8 @@ function _historiaML(sh){
   if(h.date_returned) add(new Date(h.date_returned).getTime(),'Devuelto');
   const ch=_choferes[String(sh.id)], y=new Date(sh.date_created||Date.now()).getFullYear();
   if(ch&&ch.eventos) ch.eventos.forEach(e=>(e.reg||[]).forEach(t=>{ const m=String(t).split(' | '); if(m.length<2) return;
-    const d=_parseRegFecha(m[0],y); if(!d) return; const l=m[1].replace(/\.\s*$/,'');
+    let d=_parseRegFecha(m[0],y); if(!d) return; const l=m[1].replace(/\.\s*$/,'');
+    if(sh.date_created&&d.getTime()<new Date(sh.date_created).getTime()-86400000){ d=_parseRegFecha(m[0],y+1); if(!d) return; }   // creado en dic, evento en ene
     if(ev.some(x=>Math.abs(x[0]-d.getTime())<180000)) return; ev.push([d.getTime(),l]); }));
   ev.sort((a,b)=>a[0]-b[0]);
   return {entrega:_fechaPromesa(sh)||'', ev};
@@ -2693,7 +2738,7 @@ function verTimeline(sid){
   // Bloque "Pedido" con imagen/nombre/color/talle — solo para dueño y con envío en snapshot
   if(ROL==='owner' && e){ html += _pedidoHTML(sh, e.orders||[]); }
   if(!sh&&rec&&!_historiaCaso(rec)) html+='<div class="info" style="margin-bottom:12px">Sin datos de envío en el snapshot (caso manual o viejo).</div>';
-  html += evs.length ? evs.map(ev=>{ const pre=(_ct && ev.ts && ev.ts<_ct); const dot=pre?'c-gray':ev.dot; return `<div class="utl-item" style="${pre?'opacity:.6':''}"><div class="utl-dot ${dot}"></div><div class="utl-b"><div class="utl-label"${pre?' style="color:var(--ink-3);font-weight:600"':''}>${ev.label}${pre?' <span style="font-size:10px;color:var(--ink-3)">· envío original</span>':''}</div><div class="utl-dt t-muted">${ev.dtStr}</div></div></div>`; }).join('') : '<div class="empty">Sin historial disponible.</div>';
+  html += evs.length ? evs.map(ev=>{ const pre=(_ct && ev.ts && ev.ts<_ct); const dot=pre?'c-gray':ev.dot; return `<div class="utl-item" style="${pre?'opacity:.6':''}"><div class="utl-dot ${dot}"></div><div class="utl-b"><div class="utl-label"${pre?' style="color:var(--ink-3);font-weight:600"':''}>${esc(ev.label)}${pre?' <span style="font-size:10px;color:var(--ink-3)">· envío original</span>':''}</div><div class="utl-dt t-muted">${ev.dtStr}</div></div></div>`; }).join('') : '<div class="empty">Sin historial disponible.</div>';
   if(ROL==='owner' && rec && !esActivo(rec)){
     html+=`<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><button class="abtn ab-grey" style="width:100%;text-align:center" onclick="closeSheet('timeline');reabrir('${esc(sid)}')">↩️ Reabrir caso</button></div>`;
   }
@@ -2715,6 +2760,16 @@ function _logEvento(sid,label,dot){ try{ const l=_logGet(sid);
   if(l.some(x=>x.label===label&&(/automático/.test(label)||Date.now()-(x.ts||0)<600000))) return;   // ya está
   l.push({ts:Date.now(),label,dot:dot||'c-gray'}); localStorage.setItem('_v2_log_'+sid,JSON.stringify(l)); }catch(e){} }
 function _logDeAccion(sid,estado,okMsg){ if(estado==='cerrado')_logEvento(sid,'🔒 '+okMsg,'c-desc'); else if(estado==='entregado')_logEvento(sid,'📬 '+okMsg,'c-ok'); else if(estado==='pendiente')_logEvento(sid,'↩️ Caso reabierto','c-orange'); else if(estado==='archivado')_logEvento(sid,'🗃️ Archivado','c-gray'); }
+function _marcarLocal(r, estado, motivo){
+  if(!r) return; const prev=r.estado, now=new Date().toISOString();
+  const f=(campo,est)=>{ if(!(prev===est&&r[campo])) r[campo]=now; };
+  r.estado=estado;
+  if(estado==='en_deposito') f('fechaDeposito','en_deposito');
+  if(estado==='recibido')    f('fechaRecibido','recibido');
+  if(estado==='entregado')   f('fechaEntregado','entregado');
+  if(estado==='descontado')  f('fechaDescontado','descontado');
+  if(estado==='cerrado'){ if(!(prev==='cerrado'&&r.motivoCierre)) r.motivoCierre=motivo||'manual'; f('fechaCerrado','cerrado'); }
+}
 function accion(sid, estado, okMsg){
   const rec=_reclamosMap.get(String(sid));
   const casoTxt = rec ? (esc(rec.id)+' · '+esc(rec.comprador||'')) : ('#'+esc(sid));
@@ -2723,14 +2778,7 @@ function accion(sid, estado, okMsg){
   confirmar(okMsg + ' — ¿seguro?', sub, async ()=>{
     const res=await _gasReclamo({action:'update_reclamo', shippingId:sid, estado});
     if(res&&res.ok){
-      if(rec){
-        const now=new Date().toISOString();
-        rec.estado=estado;
-        if(estado==='en_deposito'&&!rec.fechaDeposito) rec.fechaDeposito=now;
-        if(estado==='recibido'&&!rec.fechaRecibido) rec.fechaRecibido=now;
-        if(estado==='entregado'&&!rec.fechaEntregado) rec.fechaEntregado=now;
-        if(estado==='descontado'&&!rec.fechaDescontado) rec.fechaDescontado=now;
-      }
+      _marcarLocal(_reclamosMap.get(String(sid))||rec, estado);   // el de la lista ACTUAL (pudo recargarse mientras confirmabas)
       _logDeAccion(sid,estado,okMsg); toast('✓ '+okMsg); _refrescarCasos();
     }
     else toast('⚠️ No se pudo guardar');
@@ -2781,7 +2829,7 @@ function openSheet(id){ if(id==='newcase')ncReset(); if(id==='search')srReset();
 function closeSheet(id){ document.getElementById(id).classList.remove('on'); }
 
 /* --- Nuevo caso: escanear/buscar venta ML → autocompletar --- */
-function ncReset(){ document.getElementById('nc-find').style.display=''; document.getElementById('nc-done').style.display='none'; const i=document.getElementById('nc-input'); if(i)i.value=''; const n=document.getElementById('nc-name'); if(n)n.value=''; const nr=document.getElementById('nc-name-res'); if(nr)nr.innerHTML=''; const mb=document.getElementById('nc-manual-btn'); if(mb)mb.style.display=ROL==='owner'?'':'none'; }
+function ncReset(){ _ncSeq++; _ncBusy=false; document.getElementById('nc-find').style.display=''; document.getElementById('nc-done').style.display='none'; const i=document.getElementById('nc-input'); if(i)i.value=''; const n=document.getElementById('nc-name'); if(n)n.value=''; const nr=document.getElementById('nc-name-res'); if(nr)nr.innerHTML=''; const mb=document.getElementById('nc-manual-btn'); if(mb)mb.style.display=ROL==='owner'?'':'none'; }
 // ── Buscar venta por nombre de comprador (snapshot + Mercado Libre) ──
 function _nameHit(sh,o,cuentaN){
   const nick=(o.buyer&&o.buyer.nickname)||'';
@@ -2866,15 +2914,19 @@ function _scanFuente(video,centro){
   c.getContext('2d',{willReadFrequently:true}).drawImage(video,sx,sy,sw,sh,0,0,cw,ch);
   return c;
 }
+let _scanGen=0;   // sube cada vez que se abre/cierra: una cámara que terminó de arrancar tarde se apaga sola
 async function abrirEscanerQR(){
   if(_scanStream) cerrarEscanerQR(); // no dejar una cámara abierta de antes
+  const gen=++_scanGen;
   const video=document.getElementById('scanVideo');
   document.getElementById('scanner').classList.add('on');
   document.getElementById('scanMsg').textContent='Apuntá al código. Si se ve borroso, alejá un poco el celu.';
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ document.getElementById('scanMsg').textContent='Este navegador no permite usar la cámara. Escribí el número.'; return; }
   try{
-    _scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-    video.srcObject=_scanStream; await video.play();
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    if(gen!==_scanGen){ st.getTracks().forEach(t=>t.stop()); return; }   // ya lo cerraron (✕) o se abrió otro: apagar
+    _scanStream=st; video.srcObject=_scanStream; await video.play();
+    if(gen!==_scanGen) return;
     try{ const tr=_scanStream.getVideoTracks()[0]; const caps=tr.getCapabilities?tr.getCapabilities():{}; if(caps.focusMode&&caps.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
     _scanTrack=_scanStream.getVideoTracks()[0]; _scanTorchOn=false;
     await _scanSetZoom(1);   // zoom moderado de entrada: permite alejar el celu y que ENFOQUE (la causa nº1 de "no lee")
@@ -2905,7 +2957,7 @@ async function _tickScan(){
   }
   _scanTimer=setTimeout(_tickScan,80);
 }
-function cerrarEscanerQR(){ if(_scanTimer)clearTimeout(_scanTimer); _scanTimer=null; if(_scanStream){ _scanStream.getTracks().forEach(t=>t.stop()); _scanStream=null; } _scanTrack=null; const tb=document.getElementById('scanTools'); if(tb)tb.style.display='none'; document.getElementById('scanner').classList.remove('on'); }
+function cerrarEscanerQR(){ _scanGen++; if(_scanTimer)clearTimeout(_scanTimer); _scanTimer=null; if(_scanStream){ _scanStream.getTracks().forEach(t=>t.stop()); _scanStream=null; } _scanTrack=null; const tb=document.getElementById('scanTools'); if(tb)tb.style.display='none'; document.getElementById('scanner').classList.remove('on'); }
 // ── Zoom y linterna (solo si el celu los soporta: Chrome Android sí; iPhone/PC en general no) ──
 let _scanTrack=null, _scanZoomIdx=0, _scanTorchOn=false;
 const SCAN_ZOOMS=[1,1.6,2.5];
@@ -2972,7 +3024,7 @@ function _onQR(qrText){
     if(e.key.length===1){ if(!buf) t0=now; buf+=e.key; }   // ignora Shift, teclas muertas, etc.
   },true);
 })();
-let _ncBusy=false;
+let _ncBusy=false, _ncSeq=0;   // _ncSeq: cada búsqueda nueva (o volver a empezar) invalida la anterior
 // Red de seguridad: si algo falla a mitad de búsqueda, no dejar el spinner girando ni el candado trabado
 async function ncBuscar(){
   try{ await _ncBuscarCore(); }
@@ -2983,17 +3035,18 @@ async function _ncBuscarCore(){
   const num=_extraerCodigo(inp.value); if(num) inp.value=num;   // si vino del lector con caracteres raros, queda limpio
   const done=document.getElementById('nc-done');
   if(!num){ toast('Escribí o escaneá un número'); return; }
-  if(_ncBusy) return;
+  const my=++_ncSeq;   // un 2º escaneo mientras se busca el 1º: gana el último (antes se perdía y aparecía el 1º)
   _ncBusy=true;
   document.getElementById('nc-find').style.display='none'; done.style.display='';
   done.innerHTML='<div class="loading"><div class="spinner"></div>Buscando la venta…</div>';
   // 1) snapshot (rápido)
   let sh=null, o=null, cuenta='';
   let e=_shipById.get(String(num));
-  if(!e){ for(const ev of (_snap&&_snap.envios||[])){ const oo=(ev.orders||[])[0]; if(oo&&String(oo.id)===String(num)){ e=ev; break; } } }
+  if(!e){ for(const ev of (_snap&&_snap.envios||[])){ if((ev.orders||[]).some(oo=>oo&&(String(oo.id)===String(num)||String(oo.pack_id||'')===String(num)))){ e=ev; break; } } }   // nº de venta o de pack
   if(e){ sh=e.shipping; o=(e.orders||[])[0]||{}; cuenta=sellerToCuenta[String(o.seller&&o.seller.id)]||''; }
   else { // 2) Mercado Libre vía proxy
     const ml=await _fetchEnvioML(num);
+    if(my!==_ncSeq) return;   // mientras tanto escanearon otro: este resultado ya no va
     if(ml){ sh=ml.shipping; o=ml.order||{}; cuenta=ml.cuentaNombre||sellerToCuenta[String(o.seller&&o.seller.id)]||''; }
   }
   if(!sh){ done.innerHTML='<div class="empty">No encontré esa venta (ni en los envíos recientes ni en Mercado Libre).<br><small>Revisá el número.</small></div><div style="display:flex;gap:8px;margin-top:12px"><button class="save" style="flex:1;background:var(--surface-2);color:var(--ink);border:1px solid var(--line)" onclick="ncReset()">↩️ Volver</button><button class="save" style="flex:1" onclick="ncManual()">✍️ Cargar manual</button></div>'; _ncBusy=false; return; }
@@ -3088,7 +3141,9 @@ function ncForm(data){
     + '<button class="save" onclick="ncGuardar()">Guardar caso</button>';
   ncPrevCaso();
 }
+let _ncGuardando=false;
 async function ncGuardar(){
+  if(_ncGuardando){ toast('⏳ Guardando…'); return; }
   const f=window._ncForm; if(!f){ closeSheet('newcase'); return; }
   const tsel=document.querySelector('#nc-done .seg-b.on'); const tipo=tsel&&tsel.dataset.tipo;
   if(!tipo){ toast('Elegí Cambio, Entrega o Devolución'); return; }
@@ -3098,7 +3153,10 @@ async function ncGuardar(){
   const dir=(document.getElementById('ncDir').value||'').trim(), art=(document.getElementById('ncArt').value||'').trim();
   if(!zona){ toast('📍 Falta la zona'); zEl.focus(); return; }
   if(valor<=0){ toast('💵 Falta el valor'); vEl.focus(); return; }
-  window._ncForm=null;  // guard contra doble submit (solo después de validar)
+  window._ncForm=null; _ncGuardando=true;  // guard contra doble submit (solo después de validar)
+  try{ await _ncGuardar2(f,tipo,zona,valor,dir,art); } finally { _ncGuardando=false; }
+}
+async function _ncGuardar2(f,tipo,zona,valor,dir,art){
   const notas=[art,dir].filter(Boolean).join(' · ');
   // Leer fecha de vencimiento del input (editable por el dueño); fallback a 2 días hábiles
   const vencEl=document.getElementById('ncVenc');
@@ -3109,6 +3167,7 @@ async function ncGuardar(){
   const _e=_shipById.get(String(f.shippingId)), _chf=_e?_chofer(_e.shipping):null;
   const direccion=(_e&&_dirCompleta(_e.shipping))||dir||'';
   const res=await _gasReclamo({action:'add_reclamo', shippingId:f.shippingId, orderId:f.orderId||'', comprador:f.comprador||'', zona, cuenta:f.cuenta||'', tipo, valor, fechaEstimada:venc, notas, direccion, chofer:(_chf&&_chf.chofer)||''});
+  if(res&&res.ok&&res.resuelto){ window._ncForm=f; toast('ℹ️ Ese envío ya tuvo el caso '+(res.record?res.record.id:'')+' (resuelto). Buscalo en Historial y tocá ↩️ Reabrir.'); return; }
   if(res&&res.ok){ closeSheet('newcase'); await fetchReclamos(); toast('✅ Caso creado '+(res.record?res.record.id:'')+(res.duplicate?' (ya existía)':'')); _refrescarCasos(); }
   else { window._ncForm=f; toast('⚠️ No se pudo guardar (¿sin señal?). Tus datos siguen acá: tocá Guardar de nuevo.'); } // no perder lo cargado
 }
@@ -3273,7 +3332,7 @@ function exportCSV(){
   const rows=[['id','shippingId','comprador','zona','cuenta','tipo','estado','valor','fechaAlta']];
   _reclamosMap.forEach(r=>rows.push([r.id,r.shippingId,r.comprador,r.zona,r.cuenta,r.tipo,r.estado,r.valor,r.fechaAlta]));
   const csv=rows.map(row=>row.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const blob=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='casos_flex.csv'; a.click(); toast('📤 CSV descargado');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='casos_flex.csv'; a.click(); toast('📤 CSV descargado');
 }
 // Exporta los envíos del día visible en formato compatible con la app vieja — para comparar
 function exportEnviosHoyCSV(){
