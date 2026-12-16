@@ -45,6 +45,10 @@
   .row .a,.row .m{color:var(--muted);font-size:12.5px}
   .row .st{font-size:12.5px;text-align:right;white-space:nowrap}
   .row .id{font-size:12px;color:var(--muted);text-align:right;cursor:pointer}
+  .row .ev{grid-column:1/-1;font-size:12.5px;color:var(--orange)}
+  .row .rep{grid-column:1/-1;font-size:12.5px;color:var(--red);font-weight:600}
+  .clave{display:flex;gap:6px;margin-top:8px}
+  .clave input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--txt);font:inherit}
   .t-blue{color:var(--blue)} .t-green{color:var(--green)} .t-red{color:var(--red)} .t-orange{color:var(--orange)} .t-muted{color:var(--muted)}
   .cta{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px}
   .cta.Mikra{background:rgba(163,113,247,.15);color:var(--mikra)} .cta.Chaya{background:rgba(255,126,182,.15);color:var(--chaya)}
@@ -90,6 +94,11 @@ const CONDUCTORES_URL = new URLSearchParams(location.search).get('api') || 'http
 const CUENTAS = { '667099747': 'Mikra', '215796327': 'Chaya' };
 const DIAS_SNAPSHOT = 3;          // cuántos días trae del snapshot
 const LS_ALIAS = 'cf_alias';      // nombres que le ponés a cada conductor (en este dispositivo)
+// Clave del stock: la MISMA que guarda Envíos Flex (misma página rafa0600.github.io → se comparte).
+// Con ella el worker suma el nombre real (lo sube el script Choferes Flex) y lo que anotó ML de cada envío.
+const LS_CLAVE = 'mikra_clave_stock';
+const claveStock = () => { try { return localStorage.getItem(LS_CLAVE) || ''; } catch { return ''; } };
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 
 /* Estados (mismos textos que la app principal) */
 const SUB = {
@@ -121,13 +130,15 @@ function timeout(ms){ const c=new AbortController(); setTimeout(()=>c.abort(), m
 /* ══════════════════════════════════════════════════════════════════
    CARGA
 ══════════════════════════════════════════════════════════════════ */
-let DATA = null, FILTRO = '', CARGANDO = false, NOMBRES = {};
+let DATA = null, FILTRO = '', CARGANDO = false, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no';
 const abiertos = new Set();
 
 async function getConductores(forzar){
   if (forzar) { try { await fetch(`${CONDUCTORES_URL}/?action=refresh`, {signal:timeout(25000)}); } catch {} }
   try {
-    const r = await fetch(`${CONDUCTORES_URL}/?action=get_conductores&days=${DIAS_SNAPSHOT + 1}`, {signal:timeout(15000)});
+    const cl = claveStock();
+    const r = await fetch(`${CONDUCTORES_URL}/?action=get_conductores&days=${DIAS_SNAPSHOT + 1}`,
+      {signal:timeout(15000), headers: cl ? {'X-Clave-Stock': cl} : {}});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   } catch (e) { console.warn('conductores:', e); return null; }
@@ -167,6 +178,9 @@ async function cargar(forzar){
     if (cond) {
       for (const [sid, c] of Object.entries(cond.conductores || {})) mem[sid] = { d: String(c.driver_id), prev: c.prev_driver_id, visto: c.first_seen };
       NOMBRES = cond.nombres || {};
+      REALES = cond.reales || {};
+      ML = cond.ml || {};
+      CLAVE = cond.clave || 'no';
     }
 
     DATA = { calle, entregadosHoy, despachar, mem, sinWorker: !cond, condAt: cond && cond.updated_at };
@@ -183,9 +197,20 @@ async function cargar(forzar){
 /* ══════════════════════════════════════════════════════════════════
    PANTALLA
 ══════════════════════════════════════════════════════════════════ */
-function nombreDe(driverId){
+// "CAMILO BERON" → "Camilo Beron"
+const titulo = s => String(s || '').toLowerCase().replace(/(^|[\s'-])(\S)/g, (m, a, b) => a + b.toUpperCase());
+// Clave de grupo: el driver_id de ML, o "n:NOMBRE" si solo se sabe el nombre (de la página de la venta)
+function nombreDe(k){
   const alias = lsGet(LS_ALIAS, {});
-  return alias[driverId] || NOMBRES[driverId] || ('Conductor ' + driverId);
+  if (alias[k]) return alias[k];
+  if (k.startsWith('n:')) return titulo(k.slice(2));
+  return titulo(REALES[k]) || NOMBRES[k] || ('Conductor ' + k);
+}
+// Eventos de ML: "16 dic 19:11 | Comprador ausente." → "19:11 Comprador ausente" (si es de hoy)
+function evTexto(l){
+  const p = fmtDia.format(new Date()).split('-'), hoy = `${+p[2]} ${MESES[+p[1] - 1]} `;
+  let t = String(l).replace(/\s*\|\s*/, ' ').replace(/\.\s*$/, '');
+  return t.startsWith(hoy) ? t.slice(hoy.length) : t;
 }
 function estadoDe(e){
   if (e.status === 'delivered') return SUB[e.sub] || ['✅ Entregado', 't-green'];
@@ -194,7 +219,7 @@ function estadoDe(e){
   return ['📦 Por despachar', 't-muted'];
 }
 function filaPaquete(e){
-  const [txt, cls] = estadoDe(e);
+  const [txt, cls] = estadoDe(e), ml = ML[e.id];
   const zona = [e.barrio, e.ciudad].filter((v, i, a) => v && a.indexOf(v) === i).join(', ') || 'Sin zona';
   const tiempos = [
     e.retirado ? 'retirado ' + hora(e.retirado) : '',
@@ -206,11 +231,13 @@ function filaPaquete(e){
     <div class="a">${esc(e.calle)}${e.comprador ? ' · ' + esc(e.comprador) : ''}</div>
     <div class="id" data-copy="${esc(e.id)}" title="Copiar n° de envío">#${esc(e.id)}</div>
     <div class="m" style="grid-column:1/-1">${esc(tiempos)}${e.items ? (tiempos ? ' · ' : '') + esc(e.items) : ''}</div>
+    ${ml && ml.ev && ml.ev.length ? `<div class="ev">📋 ${ml.ev.map(l => esc(evTexto(l))).join(' · ')}</div>` : ''}
+    ${ml && ml.s ? (/no va a afectar/i.test(ml.s) ? `<div class="m" style="grid-column:1/-1">✓ ${esc(ml.s)}</div>` : `<div class="rep">⚠️ ${esc(ml.s)}</div>`) : ''}
   </div>`;
 }
 function coincide(e, q, conductor){
   if (!q) return true;
-  const t = [e.id, e.barrio, e.ciudad, e.calle, e.comprador, e.cuenta, conductor].join(' ').toLowerCase();
+  const t = [e.id, e.barrio, e.ciudad, e.calle, e.comprador, e.cuenta, conductor, ML[e.id] && ML[e.id].c].join(' ').toLowerCase();
   return t.includes(q);
 }
 
@@ -222,16 +249,19 @@ function render(){
   document.getElementById('nDesp').textContent = despachar.length;
   document.querySelectorAll('.stat').forEach(s => s.classList.toggle('on', s.dataset.f === FILTRO));
 
-  // Armar grupos por conductor
+  // Armar grupos por conductor: el driver_id que anotó el servicio; si no lo llegó a anotar pero la
+  // página de la venta dio el nombre, se suma a ese conductor (o a un grupo con ese nombre).
+  const porNombre = {};
+  for (const [d, n] of Object.entries(REALES)) porNombre[n] = d;
   const grupos = new Map(), sinDato = [];
   const lista = FILTRO === 'calle' ? calle : FILTRO === 'entregados' ? entregadosHoy : [...calle, ...entregadosHoy];
   if (FILTRO !== 'despachar') for (const e of lista) {
-    const m = mem[e.id];
-    const nom = m ? nombreDe(m.d) : '';
-    if (!coincide(e, q, nom)) continue;
-    if (!m) { sinDato.push(e); continue; }
-    if (!grupos.has(m.d)) grupos.set(m.d, []);
-    grupos.get(m.d).push(e);
+    const m = mem[e.id], real = ML[e.id] && ML[e.id].c;
+    const k = m ? m.d : real ? (porNombre[real] || 'n:' + real) : '';
+    if (!coincide(e, q, k ? nombreDe(k) : '')) continue;
+    if (!k) { sinDato.push(e); continue; }
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(e);
   }
   const orden = [...grupos.entries()].map(([d, pk]) => {
     const enCalle = pk.filter(e => e.status === 'shipped').length;
@@ -242,8 +272,15 @@ function render(){
 
   let html = DATA.sinWorker
     ? `<div class="note err">⚠️ No pude leer los conductores (el servicio <b>mikra-flex-conductores</b> no responde). Muestro los envíos igual, sin conductor.</div>`
-    : `<div class="note">ℹ️ Mercado Libre solo dice qué conductor tiene un paquete <b>mientras está en camino</b>.
-      Un servicio lo anota cada 10 minutos (de 8 a 24 h), así queda registrado quién lo entregó. Tocá ✏️ para ponerle nombre a cada conductor.</div>`;
+    : CLAVE === 'ok'
+    ? `<div class="note">ℹ️ El conductor de cada paquete lo anota un servicio cada 10 minutos mientras está en camino.
+      El <b>nombre real</b> y lo que anotó ML (📋 ausente, reprogramado…) salen de la página de cada venta (script Choferes Flex):
+      aparecen cuando el conductor ya entregó algo. Con ✏️ le ponés otro nombre.</div>`
+    : CLAVE === 'error'
+    ? `<div class="note">ℹ️ No pude verificar la clave del stock ahora: muestro los conductores sin el nombre real. Tocá 🔄 para reintentar.</div>`
+    : `<div class="note">🔒 ${CLAVE === 'mal' ? '<b class="err">La clave guardada no sirve.</b> ' : ''}Con la <b>clave del stock</b> vas a ver el
+      nombre real de cada conductor y lo que anotó ML de cada paquete (ausente, reprogramado, reputación).
+      <form class="clave" id="fClave"><input type="password" id="iClave" placeholder="Clave del stock" autocomplete="current-password"><button>Ver nombres</button></form></div>`;
 
   if (FILTRO !== 'despachar') {
     if (!orden.length && !sinDato.length) html += `<div class="msg">No hay paquetes ${q ? 'que coincidan con la búsqueda' : 'en la calle ni entregados hoy'}.</div>`;
@@ -257,7 +294,7 @@ function render(){
           <div class="ava">🏍️</div>
           <div class="drv-n">
             <div class="name">${esc(nombreDe(g.d))} <button class="edit" data-alias="${esc(g.d)}" title="Ponerle nombre">✏️</button></div>
-            <div class="sub">${esc(cuentas)} · ML ${esc(NOMBRES[g.d] || g.d)}</div>
+            <div class="sub">${esc(cuentas)} · ${g.d.startsWith('n:') ? 'según la página de ML' : 'ML ' + esc(NOMBRES[g.d] || g.d)}</div>
           </div>
           <div class="counts">
             ${g.enCalle ? `<span class="pill blue">🚚 ${g.enCalle} en camino</span>` : ''}
@@ -276,7 +313,7 @@ function render(){
         <div class="drv-h" data-toggle="_sin">
           <div class="ava">❔</div>
           <div class="drv-n"><div class="name">${sinDato.length} paquete${sinDato.length === 1 ? '' : 's'}</div>
-          <div class="sub">Se entregaron antes de que el servicio llegara a anotar el conductor</div></div>
+          <div class="sub">Se entregaron antes de que el servicio anotara el conductor${CLAVE === 'ok' ? ' y la página de ML todavía no dio el nombre' : ''}</div></div>
         </div>
         <div class="pk">${sinDato.map(filaPaquete).join('')}</div>
       </div>`;
@@ -319,6 +356,14 @@ document.getElementById('app').addEventListener('click', ev => {
   if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('N° de envío copiado'), () => {}); return; }
   const tg = ev.target.closest('[data-toggle]');
   if (tg) { const k = tg.dataset.toggle; abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k); tg.parentElement.classList.toggle('open'); }
+});
+document.getElementById('app').addEventListener('submit', ev => {
+  if (ev.target.id !== 'fClave') return;
+  ev.preventDefault();
+  const v = document.getElementById('iClave').value.trim();
+  if (!v) return;
+  try { localStorage.setItem(LS_CLAVE, v); } catch {}
+  toast('Verificando clave…'); cargar();
 });
 document.querySelectorAll('.stat').forEach(s => s.addEventListener('click', () => {
   FILTRO = FILTRO === s.dataset.f ? '' : s.dataset.f; if (DATA) render();
