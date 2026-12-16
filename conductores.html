@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conductores Flex</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --card2:#1c2230; --line:#2a3140; --txt:#e6edf3; --muted:#8b949e;
+    --blue:#58a6ff; --green:#3fb950; --orange:#f0883e; --red:#f85149; --yellow:#d29922;
+    --mikra:#a371f7; --chaya:#ff7eb6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:40px}
+  header{position:sticky;top:0;z-index:5;background:rgba(13,17,23,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:12px 14px}
+  .top{display:flex;align-items:center;gap:10px}
+  h1{font-size:18px;margin:0;flex:1}
+  .upd{color:var(--muted);font-size:12px}
+  button{font:inherit;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}
+  button:active{transform:scale(.97)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer}
+  .stat.on{border-color:var(--blue)}
+  .stat b{display:block;font-size:22px}
+  .stat span{color:var(--muted);font-size:12px}
+  .search{width:100%;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--txt);font:inherit}
+  main{padding:12px 14px;max-width:760px;margin:0 auto}
+  .note{color:var(--muted);font-size:12.5px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-bottom:12px}
+  .drv{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .drv-h{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer}
+  .ava{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:19px;flex:none}
+  .drv-n{flex:1;min-width:0}
+  .drv-n .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drv-n .sub{color:var(--muted);font-size:12.5px}
+  .edit{background:none;border:none;padding:2px 4px;color:var(--muted);font-size:13px}
+  .counts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .pill{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
+  .pill.blue{color:var(--blue)} .pill.green{color:var(--green)} .pill.red{color:var(--red)} .pill.orange{color:var(--orange)}
+  .bar{height:4px;background:var(--card2)} .bar i{display:block;height:100%;background:var(--green)}
+  .pk{display:none;border-top:1px solid var(--line)}
+  .drv.open .pk{display:block}
+  .row{padding:10px 12px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+  .row:last-child{border-bottom:none}
+  .row .z{font-weight:600}
+  .row .a,.row .m{color:var(--muted);font-size:12.5px}
+  .row .st{font-size:12.5px;text-align:right;white-space:nowrap}
+  .row .id{font-size:12px;color:var(--muted);text-align:right;cursor:pointer}
+  .t-blue{color:var(--blue)} .t-green{color:var(--green)} .t-red{color:var(--red)} .t-orange{color:var(--orange)} .t-muted{color:var(--muted)}
+  .cta{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px}
+  .cta.Mikra{background:rgba(163,113,247,.15);color:var(--mikra)} .cta.Chaya{background:rgba(255,126,182,.15);color:var(--chaya)}
+  .sec{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:18px 2px 8px}
+  .msg{color:var(--muted);text-align:center;padding:30px 10px}
+  .err{color:var(--red)}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  @media (max-width:560px){
+    .top h1{font-size:16px;white-space:nowrap}
+    .upd{font-size:11px;text-align:right}
+    .drv-h{flex-wrap:wrap}
+    .drv-n{flex-basis:calc(100% - 48px)}
+    .counts{flex-basis:100%;justify-content:flex-start;padding-left:48px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>🏍️ Conductores Flex</h1>
+    <span class="upd" id="upd"></span>
+    <button id="btnRef" title="Actualizar">🔄</button>
+  </div>
+  <div class="stats">
+    <div class="stat" data-f="calle"><b id="nCalle">–</b><span>🚚 En la calle</span></div>
+    <div class="stat" data-f="entregados"><b id="nEnt">–</b><span>✅ Entregados hoy</span></div>
+    <div class="stat" data-f="despachar"><b id="nDesp">–</b><span>📦 Por despachar</span></div>
+  </div>
+  <input class="search" id="q" type="search" placeholder="Buscar n° de envío, barrio, comprador o conductor…" autocomplete="off">
+</header>
+<main id="app"><div class="msg">Cargando envíos…</div></main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   CONFIG — mismos workers que usa "Envios Flex.html"
+══════════════════════════════════════════════════════════════════ */
+const SNAPSHOT_URL = 'https://mikra-envios-snapshot.rafaelassir.workers.dev';
+// Worker que anota el conductor de cada paquete (ML no lo deja consultar desde el navegador).
+// Para probar contra otro worker: conductores-flex.html?api=http://127.0.0.1:8787
+const CONDUCTORES_URL = new URLSearchParams(location.search).get('api') || 'https://mikra-flex-conductores.rafaelassir.workers.dev';
+const CUENTAS = { '667099747': 'Mikra', '215796327': 'Chaya' };
+const DIAS_SNAPSHOT = 3;          // cuántos días trae del snapshot
+const LS_ALIAS = 'cf_alias';      // nombres que le ponés a cada conductor (en este dispositivo)
+
+/* Estados (mismos textos que la app principal) */
+const SUB = {
+  out_for_delivery:['🚚 En camino','t-blue'], in_transit:['🚚 En camino','t-blue'], picked_up:['🚚 Retirado','t-blue'],
+  soon_deliver:['📍 Por llegar','t-blue'], nearby:['📍 Muy cerca','t-blue'], almost_there:['📍 Muy cerca','t-blue'], at_the_door:['🚪 En la puerta','t-blue'],
+  receiver_absent:['🚫 Comprador ausente','t-red'], delivery_failed:['❌ Entrega fallida','t-red'],
+  buyer_rescheduled:['📅 Reprogramado por comprador','t-orange'], rescheduled_by_buyer:['📅 Reprogramado por comprador','t-orange'],
+  rescheduled_by_meli:['📅 Reprogramado por ML','t-orange'], rescheduled:['🔄 En camino de nuevo','t-orange'], delayed:['⏰ Demorado','t-orange'],
+  address_mismatch:['✅ Entregado (otra dirección)','t-green'],
+};
+const PROBLEMA = new Set(['receiver_absent','delivery_failed','buyer_rescheduled','rescheduled_by_buyer','rescheduled_by_meli','delayed']);
+
+/* ══════════════════════════════════════════════════════════════════
+   UTILIDADES
+══════════════════════════════════════════════════════════════════ */
+const TZ = 'America/Argentina/Buenos_Aires';
+const fmtDia  = new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+const fmtHora = new Intl.DateTimeFormat('es-AR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});
+const fmtCorta= new Intl.DateTimeFormat('es-AR',{timeZone:TZ,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
+const diaAR = d => d ? fmtDia.format(new Date(d)) : '';
+const HOY = () => fmtDia.format(new Date());
+function hora(d){ if(!d) return ''; const x=new Date(d); return diaAR(d)===HOY() ? fmtHora.format(x) : fmtCorta.format(x); }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsGet = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1800); }
+function timeout(ms){ const c=new AbortController(); setTimeout(()=>c.abort(), ms); return c.signal; }
+
+/* ══════════════════════════════════════════════════════════════════
+   CARGA
+══════════════════════════════════════════════════════════════════ */
+let DATA = null, FILTRO = '', CARGANDO = false, NOMBRES = {};
+const abiertos = new Set();
+
+async function getConductores(forzar){
+  if (forzar) { try { await fetch(`${CONDUCTORES_URL}/?action=refresh`, {signal:timeout(25000)}); } catch {} }
+  try {
+    const r = await fetch(`${CONDUCTORES_URL}/?action=get_conductores&days=${DIAS_SNAPSHOT + 1}`, {signal:timeout(15000)});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch (e) { console.warn('conductores:', e); return null; }
+}
+
+async function cargar(forzar){
+  if (CARGANDO) return; CARGANDO = true;
+  const app = document.getElementById('app');
+  if (!DATA) app.innerHTML = '<div class="msg">Cargando envíos…</div>';
+  document.getElementById('upd').textContent = 'actualizando…';
+  try {
+    const [snap, cond] = await Promise.all([
+      fetch(`${SNAPSHOT_URL}/?action=get_snapshot&days=${DIAS_SNAPSHOT}`, {signal:timeout(20000)}).then(r => r.json()),
+      getConductores(forzar),
+    ]);
+    const hoy = HOY();
+    const envios = (snap.envios || []).map(e => {
+      const s = e.shipping || {}, o = (e.orders || [])[0] || {}, a = s.receiver_address || {}, h = s.status_history || {};
+      const seller = String((o.seller && o.seller.id) || '');
+      return {
+        id: String(s.id), seller, cuenta: CUENTAS[seller] || '?',
+        status: s.status, sub: s.substatus || '',
+        barrio: (a.neighborhood && a.neighborhood.name) || '', ciudad: (a.city && a.city.name) || '',
+        calle: [a.street_name, a.street_number].filter(Boolean).join(' '),
+        comprador: (o.buyer && o.buyer.nickname) || '',
+        items: (o.order_items || []).map(i => `${i.quantity}× ${(i.item && i.item.title) || ''}`).join(' · '),
+        retirado: h.date_shipped, entregado: h.date_delivered, visita: h.date_first_visit,
+      };
+    }).filter(e => CUENTAS[e.seller]);
+
+    const calle = envios.filter(e => e.status === 'shipped');
+    const entregadosHoy = envios.filter(e => e.status === 'delivered' && diaAR(e.entregado) === hoy);
+    const despachar = envios.filter(e => ['ready_to_ship','pending','handling'].includes(e.status));
+
+    // Conductor de cada paquete (lo anota el worker mientras el paquete está en camino)
+    const mem = {};
+    if (cond) {
+      for (const [sid, c] of Object.entries(cond.conductores || {})) mem[sid] = { d: String(c.driver_id), prev: c.prev_driver_id, visto: c.first_seen };
+      NOMBRES = cond.nombres || {};
+    }
+
+    DATA = { calle, entregadosHoy, despachar, mem, sinWorker: !cond, condAt: cond && cond.updated_at };
+    render();
+    document.getElementById('upd').textContent = 'envíos ' + fmtHora.format(new Date(snap.updated_at || Date.now()))
+      + (cond && cond.updated_at ? ' · conductores ' + fmtHora.format(new Date(cond.updated_at)) : '');
+  } catch (err) {
+    console.error(err);
+    if (!DATA) app.innerHTML = `<div class="msg err">No pude cargar los envíos (${esc(err.message)}). Tocá 🔄 para reintentar.</div>`;
+    document.getElementById('upd').textContent = 'error al actualizar';
+  } finally { CARGANDO = false; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PANTALLA
+══════════════════════════════════════════════════════════════════ */
+function nombreDe(driverId){
+  const alias = lsGet(LS_ALIAS, {});
+  return alias[driverId] || NOMBRES[driverId] || ('Conductor ' + driverId);
+}
+function estadoDe(e){
+  if (e.status === 'delivered') return SUB[e.sub] || ['✅ Entregado', 't-green'];
+  if (e.status === 'shipped')   return SUB[e.sub] || ['🚚 En camino', 't-blue'];
+  if (e.status === 'not_delivered') return ['❌ No entregado', 't-red'];
+  return ['📦 Por despachar', 't-muted'];
+}
+function filaPaquete(e){
+  const [txt, cls] = estadoDe(e);
+  const zona = [e.barrio, e.ciudad].filter((v, i, a) => v && a.indexOf(v) === i).join(', ') || 'Sin zona';
+  const tiempos = [
+    e.retirado ? 'retirado ' + hora(e.retirado) : '',
+    e.status === 'delivered' && e.entregado ? 'entregado ' + hora(e.entregado) : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="row">
+    <div class="z">${esc(zona)}<span class="cta ${esc(e.cuenta)}">${esc(e.cuenta)}</span></div>
+    <div class="st ${cls}">${esc(txt)}</div>
+    <div class="a">${esc(e.calle)}${e.comprador ? ' · ' + esc(e.comprador) : ''}</div>
+    <div class="id" data-copy="${esc(e.id)}" title="Copiar n° de envío">#${esc(e.id)}</div>
+    <div class="m" style="grid-column:1/-1">${esc(tiempos)}${e.items ? (tiempos ? ' · ' : '') + esc(e.items) : ''}</div>
+  </div>`;
+}
+function coincide(e, q, conductor){
+  if (!q) return true;
+  const t = [e.id, e.barrio, e.ciudad, e.calle, e.comprador, e.cuenta, conductor].join(' ').toLowerCase();
+  return t.includes(q);
+}
+
+function render(){
+  const { calle, entregadosHoy, despachar, mem } = DATA;
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  document.getElementById('nCalle').textContent = calle.length;
+  document.getElementById('nEnt').textContent = entregadosHoy.length;
+  document.getElementById('nDesp').textContent = despachar.length;
+  document.querySelectorAll('.stat').forEach(s => s.classList.toggle('on', s.dataset.f === FILTRO));
+
+  // Armar grupos por conductor
+  const grupos = new Map(), sinDato = [];
+  const lista = FILTRO === 'calle' ? calle : FILTRO === 'entregados' ? entregadosHoy : [...calle, ...entregadosHoy];
+  if (FILTRO !== 'despachar') for (const e of lista) {
+    const m = mem[e.id];
+    const nom = m ? nombreDe(m.d) : '';
+    if (!coincide(e, q, nom)) continue;
+    if (!m) { sinDato.push(e); continue; }
+    if (!grupos.has(m.d)) grupos.set(m.d, []);
+    grupos.get(m.d).push(e);
+  }
+  const orden = [...grupos.entries()].map(([d, pk]) => {
+    const enCalle = pk.filter(e => e.status === 'shipped').length;
+    const ent = pk.filter(e => e.status === 'delivered').length;
+    const prob = pk.filter(e => e.status === 'shipped' && PROBLEMA.has(e.sub)).length;
+    return { d, pk, enCalle, ent, prob };
+  }).sort((a, b) => b.enCalle - a.enCalle || b.ent - a.ent);
+
+  let html = DATA.sinWorker
+    ? `<div class="note err">⚠️ No pude leer los conductores (el servicio <b>mikra-flex-conductores</b> no responde). Muestro los envíos igual, sin conductor.</div>`
+    : `<div class="note">ℹ️ Mercado Libre solo dice qué conductor tiene un paquete <b>mientras está en camino</b>.
+      Un servicio lo anota cada 10 minutos (de 8 a 24 h), así queda registrado quién lo entregó. Tocá ✏️ para ponerle nombre a cada conductor.</div>`;
+
+  if (FILTRO !== 'despachar') {
+    if (!orden.length && !sinDato.length) html += `<div class="msg">No hay paquetes ${q ? 'que coincidan con la búsqueda' : 'en la calle ni entregados hoy'}.</div>`;
+    for (const g of orden) {
+      const total = g.enCalle + g.ent, pct = total ? Math.round(g.ent * 100 / total) : 0;
+      const cuentas = [...new Set(g.pk.map(e => e.cuenta))].join(' + ');
+      const pk = g.pk.slice().sort((a, b) => (a.status === 'shipped' ? 0 : 1) - (b.status === 'shipped' ? 0 : 1) || String(b.retirado || '').localeCompare(String(a.retirado || '')));
+      const open = abiertos.has(g.d) || !!q;
+      html += `<div class="drv${open ? ' open' : ''}" data-d="${esc(g.d)}">
+        <div class="drv-h" data-toggle="${esc(g.d)}">
+          <div class="ava">🏍️</div>
+          <div class="drv-n">
+            <div class="name">${esc(nombreDe(g.d))} <button class="edit" data-alias="${esc(g.d)}" title="Ponerle nombre">✏️</button></div>
+            <div class="sub">${esc(cuentas)} · ML ${esc(NOMBRES[g.d] || g.d)}</div>
+          </div>
+          <div class="counts">
+            ${g.enCalle ? `<span class="pill blue">🚚 ${g.enCalle} en camino</span>` : ''}
+            ${g.ent ? `<span class="pill green">✅ ${g.ent} entregados</span>` : ''}
+            ${g.prob ? `<span class="pill orange">⚠️ ${g.prob} con problema</span>` : ''}
+          </div>
+        </div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+        <div class="pk">${pk.map(filaPaquete).join('')}</div>
+      </div>`;
+    }
+    if (sinDato.length) {
+      const open = abiertos.has('_sin') || !!q;
+      html += `<div class="sec">Sin dato de conductor</div>
+      <div class="drv${open ? ' open' : ''}">
+        <div class="drv-h" data-toggle="_sin">
+          <div class="ava">❔</div>
+          <div class="drv-n"><div class="name">${sinDato.length} paquete${sinDato.length === 1 ? '' : 's'}</div>
+          <div class="sub">Se entregaron antes de que el servicio llegara a anotar el conductor</div></div>
+        </div>
+        <div class="pk">${sinDato.map(filaPaquete).join('')}</div>
+      </div>`;
+    }
+  }
+
+  if (FILTRO === 'despachar' || FILTRO === '') {
+    const dsp = despachar.filter(e => coincide(e, q, ''));
+    if (FILTRO === 'despachar' || dsp.length) {
+      const porCuenta = {}; dsp.forEach(e => porCuenta[e.cuenta] = (porCuenta[e.cuenta] || 0) + 1);
+      const open = abiertos.has('_desp') || FILTRO === 'despachar' || !!q;
+      html += `<div class="sec">Todavía sin conductor</div>
+      <div class="drv${open ? ' open' : ''}">
+        <div class="drv-h" data-toggle="_desp">
+          <div class="ava">📦</div>
+          <div class="drv-n"><div class="name">${dsp.length} por despachar</div>
+          <div class="sub">${Object.entries(porCuenta).map(([c, n]) => `${esc(c)} ${n}`).join(' · ') || 'Nada pendiente'}</div></div>
+        </div>
+        <div class="pk">${dsp.map(filaPaquete).join('') || '<div class="msg">Nada por despachar.</div>'}</div>
+      </div>`;
+    }
+  }
+  document.getElementById('app').innerHTML = html;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   EVENTOS
+══════════════════════════════════════════════════════════════════ */
+document.getElementById('app').addEventListener('click', ev => {
+  const al = ev.target.closest('[data-alias]');
+  if (al) {
+    ev.stopPropagation();
+    const d = al.dataset.alias, alias = lsGet(LS_ALIAS, {});
+    const n = prompt('Nombre para este conductor (vacío = usar el de Mercado Libre):', alias[d] || '');
+    if (n === null) return;
+    if (n.trim()) alias[d] = n.trim(); else delete alias[d];
+    lsSet(LS_ALIAS, alias); render(); return;
+  }
+  const cp = ev.target.closest('[data-copy]');
+  if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('N° de envío copiado'), () => {}); return; }
+  const tg = ev.target.closest('[data-toggle]');
+  if (tg) { const k = tg.dataset.toggle; abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k); tg.parentElement.classList.toggle('open'); }
+});
+document.querySelectorAll('.stat').forEach(s => s.addEventListener('click', () => {
+  FILTRO = FILTRO === s.dataset.f ? '' : s.dataset.f; if (DATA) render();
+}));
+document.getElementById('q').addEventListener('input', () => DATA && render());
+document.getElementById('btnRef').addEventListener('click', () => cargar(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cargar(); });
+setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 5 * 60 * 1000);
+cargar();
+</script>
+</body>
+</html>
