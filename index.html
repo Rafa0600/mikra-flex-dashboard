@@ -3463,7 +3463,27 @@ function _btnsDuenoCaso(r){
   const sid=String(r.shippingId||''); let h='';
   if(r.orderId) h+=`<button class="abtn ab-blue" onclick="abrirMensaje('${esc(String(r.orderId))}','${esc(r.cuenta||'')}')">💬 Mensaje</button>`;
   if(/^\d+$/.test(sid)) h+=`<button class="abtn ab-grey" onclick="verEtiqueta('${esc(sid)}',this)">🏷️ Etiqueta${r.tipo==='cambio'||r.tipo==='entrega'?' original':''}</button>`;
+  if(sid) h+=`<button class="abtn ab-grey" onclick="event.stopPropagation();editarMonto('${esc(sid)}')">✏️ Monto</button>`;
   return h;
+}
+// Solo DUEÑO: corregir el monto del caso (p.ej. un cambio que se cargó con el total de la venta y era 1 sola prenda)
+function editarMonto(sid){
+  const r=_reclamosMap.get(String(sid)); if(!r||ROL!=='owner') return;
+  const actual=Math.round(Number(r.valor)||0);
+  const aviso=r.fechaDescontado?`<div style="margin-top:8px;color:var(--amber);font-weight:700">⚠️ Ya se descontó con ${fmtMoney(actual)}: si lo cambiás, corregilo también en el Excel.</div>`:'';
+  confirmar('✏️ Monto del caso '+(r.id||''),
+    `${esc(r.zona||'')}${r.comprador?' · '+esc(r.comprador):''}<br>Ahora: <b>${fmtMoney(actual)}</b>`+
+    `<input id="cfMonto" class="nc-inp" inputmode="numeric" autocomplete="off" placeholder="Nuevo monto, ej. 8.500" style="margin:12px 0 0;font-size:20px;text-align:center;font-weight:800" onkeydown="if(event.key==='Enter'){event.preventDefault();cfYes();}">`+aviso,
+    async ()=>{
+      const el=document.getElementById('cfMonto');
+      const v=parseInt(String(el&&el.value||'').replace(/\./g,'').split(',')[0].replace(/\D/g,''),10)||0;   // "8.500", "$8500", "8.500,50"
+      if(v<=0){ toast('💵 No cambié nada: poné un monto'); return; }
+      if(v===actual){ toast('Es el mismo monto'); return; }
+      const res=await _gasReclamo({action:'update_reclamo',shippingId:sid,valor:v});
+      if(res&&res.ok){ const rr=_reclamosMap.get(String(sid))||r; rr.valor=v; _logEvento(sid,'✏️ Monto corregido: '+fmtMoney(actual)+' → '+fmtMoney(v),'c-gray'); _lsSet(_LS_REC,[..._reclamosMap.values()]); toast('✓ Monto: '+fmtMoney(v)); _refrescarCasos(); }
+      else toast('⚠️ No se pudo guardar el monto');
+    });
+  setTimeout(()=>{ const i=document.getElementById('cfMonto'); if(i) try{ i.focus(); }catch(e){} },150);
 }
 function compartirEtiqueta(){ if(_etqBlob) _compartirImagen(_etqBlob,'Etiqueta '+_etqSid+'.png'); }
 function compartirEnvio(sid){
