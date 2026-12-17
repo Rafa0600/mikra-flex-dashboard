@@ -224,7 +224,7 @@ const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=$
 /* ══════════════════════════════════════════════════════════════════
    CARGA
 ══════════════════════════════════════════════════════════════════ */
-let ENVIOS = [], MEM = {}, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no', SIN_WORKER = false;
+let ENVIOS = [], MEM = {}, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no', SIN_WORKER = false, ULT_SUBIDA = null;
 let DIA = HOY(), FILTRO = '', SEL = null, FOCO = null, CARGANDO = false, CARGADO = false, encuadrar = true;
 
 async function getConductores(forzar){
@@ -272,6 +272,7 @@ async function cargar(forzar){
       for (const [sid, c] of Object.entries(cond.conductores || {}))
         MEM[sid] = { d: String(c.driver_id), prev: c.prev_driver_id ? String(c.prev_driver_id) : null };
       NOMBRES = cond.nombres || {}; REALES = cond.reales || {}; ML = cond.ml || {}; CLAVE = cond.clave || 'no';
+      ULT_SUBIDA = cond.ultima_subida || null;
     }
     if (![0, 1, 2].map(diaMenos).includes(DIA)) DIA = HOY();
     CARGADO = true;
@@ -507,7 +508,15 @@ function detalleHTML(d){
 }
 function notaHTML(){
   if (SIN_WORKER) return `<div class="note err">⚠️ No pude leer los conductores (el servicio <b>mikra-flex-conductores</b> no responde). Muestro los envíos igual, sin conductor.</div>`;
-  if (CLAVE === 'ok') return '';
+  if (CLAVE === 'ok') {
+    // Los nombres reales los sube el script Choferes Flex desde Ventas (ML no los da por API): avisar si se cortó
+    const horas = ULT_SUBIDA ? (Date.now() - ms(ULT_SUBIDA)) / 3600000 : Infinity;
+    if (horas < 3) return '';
+    const cuando = ULT_SUBIDA ? `${diaCorto(diaAR(ULT_SUBIDA))} ${fmtHora.format(new Date(ULT_SUBIDA))}` : 'nunca';
+    return `<div class="note" style="border-color:rgba(240,136,62,.5)">⚠️ <b>${Object.keys(REALES).length ? 'Los nombres reales dejaron de llegar' : 'Todavía no hay nombres reales'}.</b>
+      ML no los da por la API: los lee el script <b>Choferes Flex</b> (versión 1.5) de la página de cada venta, con la pestaña <b>Ventas</b> abierta en la compu.
+      Última vez que subió: <b>${cuando}</b>. Mientras tanto se ve el usuario de ML del conductor.</div>`;
+  }
   if (CLAVE === 'error') return `<div class="note">ℹ️ No pude verificar la clave del stock ahora: muestro los conductores sin el nombre real. Tocá 🔄 para reintentar.</div>`;
   return `<div class="note">🔒 ${CLAVE === 'mal' ? '<b class="err">La clave guardada no sirve.</b> ' : ''}Con la <b>clave del stock</b> vas a ver el
     nombre real de cada conductor y lo que anotó ML de cada paquete (ausente, reprogramado, reputación).
