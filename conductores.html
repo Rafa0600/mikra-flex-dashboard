@@ -3,84 +3,158 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
 <title>Conductores Flex</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
   :root{
     --bg:#0d1117; --card:#161b22; --card2:#1c2230; --line:#2a3140; --txt:#e6edf3; --muted:#8b949e;
-    --blue:#58a6ff; --green:#3fb950; --orange:#f0883e; --red:#f85149; --yellow:#d29922;
-    --mikra:#a371f7; --chaya:#ff7eb6;
+    --blue:#58a6ff; --green:#3fb950; --orange:#f0883e; --red:#f85149; --grey:#6e7681;
+    --mikra:#a371f7; --chaya:#ff7eb6; --hdr:150px;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:40px}
-  header{position:sticky;top:0;z-index:5;background:rgba(13,17,23,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:12px 14px}
-  .top{display:flex;align-items:center;gap:10px}
-  h1{font-size:18px;margin:0;flex:1}
-  .upd{color:var(--muted);font-size:12px}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   button{font:inherit;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}
   button:active{transform:scale(.97)}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer}
-  .stat.on{border-color:var(--blue)}
-  .stat b{display:block;font-size:22px}
-  .stat span{color:var(--muted);font-size:12px}
-  .search{width:100%;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--txt);font:inherit}
-  main{padding:12px 14px;max-width:760px;margin:0 auto}
+  a{color:var(--blue)}
+
+  /* ── Encabezado ── */
+  header{position:relative;z-index:1100;background:rgba(13,17,23,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px}
+  .top{display:flex;align-items:center;gap:8px}
+  h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
+  .upd{color:var(--muted);font-size:12px;text-align:right}
+  .dias{display:flex;gap:6px;margin-top:9px;overflow-x:auto}
+  .dia{padding:4px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
+  .dia.on{background:var(--blue);border-color:var(--blue);color:#0d1117;font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;cursor:pointer;min-width:0}
+  .stat.on{border-color:var(--blue);background:#14233a}
+  .stat b{display:flex;align-items:center;gap:5px;font-size:20px;line-height:1.2}
+  .stat b i{font-style:normal;font-size:14px} .stat b em{font-style:normal}
+  .stat span{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .stat.rev b{color:var(--orange)}
+  .search{width:100%;margin-top:9px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--txt);font:inherit}
+
+  /* ── Mapa + lista ── */
+  #mapBox{position:relative;height:42vh;min-height:250px;border-bottom:1px solid var(--line)}
+  #map{position:absolute;inset:0;background:#10151c}
+  body.sinmapa #mapBox, body.nomap #mapBox{display:none}
+  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.88) saturate(.45)}
+  .leaflet-container{font:inherit}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+  .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.4}
+  .leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
+  .leaflet-control-attribution{background:rgba(13,17,23,.75)!important;color:var(--muted)!important}
+  .leaflet-control-attribution a{color:var(--muted)!important}
+  .leaflet-bar a{background:var(--card2)!important;color:var(--txt)!important;border-color:var(--line)!important}
+  .leyenda{position:absolute;left:8px;top:8px;z-index:500;transition:opacity .15s;background:rgba(13,17,23,.85);border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-size:12px;color:var(--muted);display:flex;gap:10px}
+  .leyenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
+  .pin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px system-ui;color:#0d1117;border:2px solid #0d1117;box-shadow:0 1px 5px rgba(0,0,0,.6)}
+  .pin.ent{background:var(--green)} .pin.cam{background:var(--blue)} .pin.prob{background:var(--red);color:#fff}
+  .pin.rev{box-shadow:0 0 0 3px var(--orange),0 1px 5px rgba(0,0,0,.6)}
+  .pin.sel{transform:scale(1.35)}
+  .pop b{font-size:13.5px} .pop .mut{color:var(--muted);font-size:12px}
+  .pop .acc{display:flex;gap:8px;margin-top:8px;align-items:center}
+  .pop button{padding:4px 9px;font-size:12.5px}
+
+  main{padding:12px 14px 40px;max-width:760px;margin:0 auto}
+  @media (min-width:980px){
+    .wrap{display:grid;grid-template-columns:minmax(430px,520px) 1fr}
+    main{max-width:none;margin:0;height:calc(100vh - var(--hdr));overflow:auto}
+    #mapBox{order:2;height:calc(100vh - var(--hdr));position:sticky;top:var(--hdr);border-bottom:none;border-left:1px solid var(--line)}
+    body.sinmapa #mapBox{display:block}
+    #btnMapa{display:none}
+  }
+
+  /* ── Tarjetas ── */
   .note{color:var(--muted);font-size:12.5px;background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-bottom:12px}
-  .drv{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
-  .drv-h{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer}
-  .ava{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:19px;flex:none}
-  .drv-n{flex:1;min-width:0}
-  .drv-n .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .drv-n .sub{color:var(--muted);font-size:12.5px}
-  .edit{background:none;border:none;padding:2px 4px;color:var(--muted);font-size:13px}
-  .counts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  .pill{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
-  .pill.blue{color:var(--blue)} .pill.green{color:var(--green)} .pill.red{color:var(--red)} .pill.orange{color:var(--orange)}
-  .bar{height:4px;background:var(--card2)} .bar i{display:block;height:100%;background:var(--green)}
-  .pk{display:none;border-top:1px solid var(--line)}
-  .drv.open .pk{display:block}
-  .row{padding:10px 12px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 10px}
-  .row:last-child{border-bottom:none}
-  .row .z{font-weight:600}
-  .row .a,.row .m{color:var(--muted);font-size:12.5px}
-  .row .st{font-size:12.5px;text-align:right;white-space:nowrap}
-  .row .id{font-size:12px;color:var(--muted);text-align:right;cursor:pointer}
-  .row .ev{grid-column:1/-1;font-size:12.5px;color:var(--orange)}
-  .row .rep{grid-column:1/-1;font-size:12.5px;color:var(--red);font-weight:600}
   .clave{display:flex;gap:6px;margin-top:8px}
   .clave input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--txt);font:inherit}
-  .t-blue{color:var(--blue)} .t-green{color:var(--green)} .t-red{color:var(--red)} .t-orange{color:var(--orange)} .t-muted{color:var(--muted)}
-  .cta{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:6px}
+  .drv{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:9px;overflow:hidden;cursor:pointer}
+  .drv:hover{border-color:#3a4456}
+  .drv-h{display:flex;align-items:center;gap:10px;padding:11px 12px 6px}
+  .ava{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none;color:#fff}
+  .drv-n{flex:1;min-width:0}
+  .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{color:var(--muted);font-size:12.5px}
+  .sub .q{color:var(--orange);font-weight:600}
+  .chev{color:var(--muted);font-size:22px;line-height:1}
+  .pills{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 9px 60px}
+  .pill{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--card2);border:1px solid var(--line);white-space:nowrap}
+  .pill.green{color:var(--green)} .pill.blue{color:var(--blue)} .pill.red{color:var(--red)} .pill.orange{color:var(--orange)}
+  .bar{display:flex;height:4px;background:var(--card2)} .bar i{display:block;height:100%}
+  .bar .g{background:var(--green)} .bar .b{background:var(--blue)} .bar .r{background:var(--red)}
+  .cta{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:5px;font-weight:500;vertical-align:1px}
   .cta.Mikra{background:rgba(163,113,247,.15);color:var(--mikra)} .cta.Chaya{background:rgba(255,126,182,.15);color:var(--chaya)}
-  .sec{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:18px 2px 8px}
+  .sec{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
   .msg{color:var(--muted);text-align:center;padding:30px 10px}
   .err{color:var(--red)}
-  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+
+  /* ── Detalle de un conductor ── */
+  .back{margin-bottom:10px}
+  .det{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .det .drv-h{padding:0}
+  .det .name{font-size:17px;white-space:normal}
+  .edit{background:none;border:none;padding:2px 4px;color:var(--muted);font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+  .kpi{background:var(--card2);border-radius:10px;padding:6px 8px;text-align:center}
+  .kpi b{display:block;font-size:19px} .kpi span{font-size:11.5px;color:var(--muted)}
+  .tl{margin-top:10px;font-size:13px;color:var(--muted)} .tl b{color:var(--txt)}
+  .alerta{margin-top:10px;background:rgba(240,136,62,.12);border:1px solid rgba(240,136,62,.4);color:var(--orange);border-radius:10px;padding:7px 10px;font-size:13px}
+  .stop{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
+  .stop.sel{border-color:var(--blue)}
+  .stop .pin{flex:none;margin-top:1px}
+  .sbody{flex:1;min-width:0}
+  .addr{font-weight:600}
+  .zona{color:var(--muted);font-size:12.5px}
+  .pk{margin-top:7px;padding-top:7px;border-top:1px dashed var(--line);font-size:13px}
+  .pk .st{font-weight:600}
+  .pk .m{color:var(--muted);font-size:12.5px}
+  .pk .it{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fl{font-size:12.5px;margin-top:2px} .fl.r{color:var(--red);font-weight:600} .fl.n{color:var(--orange)} .fl.i{color:var(--muted)}
+  .ev{font-size:12.5px;color:var(--orange);margin-top:2px}
+  .ref{color:var(--muted);font-size:12px;margin-top:5px;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .acc{display:flex;gap:12px;margin-top:6px;font-size:12.5px}
+  .id{color:var(--muted);cursor:pointer;text-decoration:underline dotted}
+  .t-blue{color:var(--blue)} .t-green{color:var(--green)} .t-red{color:var(--red)} .t-orange{color:var(--orange)} .t-muted{color:var(--muted)}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2000;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
   @media (max-width:560px){
-    .top h1{font-size:16px;white-space:nowrap}
-    .upd{font-size:11px;text-align:right}
-    .drv-h{flex-wrap:wrap}
-    .drv-n{flex-basis:calc(100% - 48px)}
-    .counts{flex-basis:100%;justify-content:flex-start;padding-left:48px}
+    h1{font-size:16px}
+    .upd{font-size:11px}
+    .stat b{font-size:18px}
+    .kpi b{font-size:17px}
+    .stat{padding:6px 6px}
+    .stat span{font-size:10.5px}
   }
 </style>
 </head>
 <body>
-<header>
+<header id="hdr">
   <div class="top">
     <h1>🏍️ Conductores Flex</h1>
     <span class="upd" id="upd"></span>
+    <button id="btnMapa" title="Mostrar / ocultar el mapa">🗺️</button>
     <button id="btnRef" title="Actualizar">🔄</button>
   </div>
+  <div class="dias" id="dias"></div>
   <div class="stats">
-    <div class="stat" data-f="calle"><b id="nCalle">–</b><span>🚚 En la calle</span></div>
-    <div class="stat" data-f="entregados"><b id="nEnt">–</b><span>✅ Entregados hoy</span></div>
-    <div class="stat" data-f="despachar"><b id="nDesp">–</b><span>📦 Por despachar</span></div>
+    <div class="stat" data-f="calle"><b><i>🚚</i><em id="nCalle">–</em></b><span id="lCalle">En la calle</span></div>
+    <div class="stat" data-f="ent"><b><i>✅</i><em id="nEnt">–</em></b><span>Entregados</span></div>
+    <div class="stat rev" data-f="rev"><b><i>⚠️</i><em id="nRev">–</em></b><span>Para revisar</span></div>
+    <div class="stat" data-f=""><b><i>🏍️</i><em id="nCond">–</em></b><span>Conductores</span></div>
   </div>
-  <input class="search" id="q" type="search" placeholder="Buscar n° de envío, barrio, comprador o conductor…" autocomplete="off">
+  <input class="search" id="q" type="search" placeholder="Buscar conductor, dirección, barrio, comprador o n° de envío…" autocomplete="off">
 </header>
-<main id="app"><div class="msg">Cargando envíos…</div></main>
+<div class="wrap">
+  <section id="mapBox">
+    <div id="map"></div>
+    <div class="leyenda"><span><i style="background:var(--green)"></i>Entregado</span><span><i style="background:var(--blue)"></i>En camino</span><span><i style="background:var(--red)"></i>Problema</span></div>
+  </section>
+  <main id="app"><div class="msg">Cargando envíos…</div></main>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -92,13 +166,18 @@ const SNAPSHOT_URL = 'https://mikra-envios-snapshot.rafaelassir.workers.dev';
 // Para probar contra otro worker: conductores-flex.html?api=http://127.0.0.1:8787
 const CONDUCTORES_URL = new URLSearchParams(location.search).get('api') || 'https://mikra-flex-conductores.rafaelassir.workers.dev';
 const CUENTAS = { '667099747': 'Mikra', '215796327': 'Chaya' };
-const DIAS_SNAPSHOT = 3;          // cuántos días trae del snapshot
-const LS_ALIAS = 'cf_alias';      // nombres que le ponés a cada conductor (en este dispositivo)
+const DIAS_SNAPSHOT = 3;            // hoy + 2 días para atrás
+const LS_ALIAS = 'cf_alias';        // nombres que le ponés a cada conductor (en este dispositivo)
+const LS_MAPA = 'cf_mapa';          // celular: mapa oculto o visible
 // Clave del stock: la MISMA que guarda Envíos Flex (misma página rafa0600.github.io → se comparte).
 // Con ella el worker suma el nombre real (lo sube el script Choferes Flex) y lo que anotó ML de cada envío.
 const LS_CLAVE = 'mikra_clave_stock';
 const claveStock = () => { try { return localStorage.getItem(LS_CLAVE) || ''; } catch { return ''; } };
+const HORA_LIMITE = 21;             // Flex: hasta las 21 hs (después afecta la reputación)
+const SIN_MOVER_MIN = 120;          // conductor con paquetes y sin entregar nada hace más de esto → aviso
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const SEMANA = ['dom','lun','mar','mié','jue','vie','sáb'];
+const COLOR = { ent: '#3fb950', cam: '#58a6ff', prob: '#f85149' };
 
 /* Estados (mismos textos que la app principal) */
 const SUB = {
@@ -110,6 +189,8 @@ const SUB = {
   address_mismatch:['✅ Entregado (otra dirección)','t-green'],
 };
 const PROBLEMA = new Set(['receiver_absent','delivery_failed','buyer_rescheduled','rescheduled_by_buyer','rescheduled_by_meli','delayed']);
+// Sin escanear = todavía no lo retiró ningún conductor: no se muestran
+const NO_ESCANEADO = new Set(['pending','handling','ready_to_ship']);
 
 /* ══════════════════════════════════════════════════════════════════
    UTILIDADES
@@ -117,21 +198,34 @@ const PROBLEMA = new Set(['receiver_absent','delivery_failed','buyer_rescheduled
 const TZ = 'America/Argentina/Buenos_Aires';
 const fmtDia  = new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
 const fmtHora = new Intl.DateTimeFormat('es-AR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});
-const fmtCorta= new Intl.DateTimeFormat('es-AR',{timeZone:TZ,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
+const fmtHH   = new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',hourCycle:'h23'});
 const diaAR = d => d ? fmtDia.format(new Date(d)) : '';
 const HOY = () => fmtDia.format(new Date());
-function hora(d){ if(!d) return ''; const x=new Date(d); return diaAR(d)===HOY() ? fmtHora.format(x) : fmtCorta.format(x); }
+const horaNum = d => +fmtHH.format(new Date(d));
+const ms = d => d ? new Date(d).getTime() : NaN;
+function diaMenos(n){ return fmtDia.format(new Date(new Date(HOY() + 'T12:00:00-03:00').getTime() - n * 864e5)); }
+function diaCorto(d){ const p = d.split('-'); return `${+p[2]} ${MESES[+p[1] - 1]}`; }
+function nombreDia(d){
+  if (d === HOY()) return 'Hoy';
+  if (d === diaMenos(1)) return 'Ayer';
+  return SEMANA[new Date(d + 'T12:00:00-03:00').getUTCDay()] + ' ' + diaCorto(d);
+}
+// "19:40" si es de hoy, "15 dic 19:40" si no
+function hora(d){ if (!d) return ''; return (diaAR(d) === HOY() ? '' : diaCorto(diaAR(d)) + ' ') + fmtHora.format(new Date(d)); }
+function duracion(min){ min = Math.max(0, Math.round(min)); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? ' ' + m + ' min' : ''}` : `${m} min`; }
+const hace = d => { const m = (Date.now() - ms(d)) / 60000; return m < 1 ? 'recién' : 'hace ' + duracion(m); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lsGet = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1800); }
-function timeout(ms){ const c=new AbortController(); setTimeout(()=>c.abort(), ms); return c.signal; }
+function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
+function timeout(n){ const c = new AbortController(); setTimeout(() => c.abort(), n); return c.signal; }
+const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
 /* ══════════════════════════════════════════════════════════════════
    CARGA
 ══════════════════════════════════════════════════════════════════ */
-let DATA = null, FILTRO = '', CARGANDO = false, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no';
-const abiertos = new Set();
+let ENVIOS = [], MEM = {}, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no', SIN_WORKER = false;
+let DIA = HOY(), FILTRO = '', SEL = null, FOCO = null, CARGANDO = false, CARGADO = false, encuadrar = true;
 
 async function getConductores(forzar){
   if (forzar) { try { await fetch(`${CONDUCTORES_URL}/?action=refresh`, {signal:timeout(25000)}); } catch {} }
@@ -144,204 +238,432 @@ async function getConductores(forzar){
   } catch (e) { console.warn('conductores:', e); return null; }
 }
 
+function armarEnvio(x){
+  const s = x.shipping || {}, o = (x.orders || [])[0] || {}, a = s.receiver_address || {}, h = s.status_history || {};
+  const seller = String((o.seller && o.seller.id) || '');
+  const items = (o.order_items || []).map(i => ({ q: i.quantity || 1, t: (i.item && i.item.title) || '' }));
+  const lat = +a.latitude, lng = +a.longitude;
+  return {
+    id: String(s.id), venta: String(o.id || ''), seller, cuenta: CUENTAS[seller] || '?',
+    status: s.status, sub: s.substatus || '',
+    lat: lat && lng ? lat : null, lng: lat && lng ? lng : null,
+    calle: a.address_line || [a.street_name, a.street_number].filter(Boolean).join(' ') || 'Sin dirección',
+    zona: [a.neighborhood && a.neighborhood.name, a.city && a.city.name].filter((v, i, arr) => v && arr.indexOf(v) === i).join(', '),
+    ref: String(a.comment || '').replace(/\s+/g, ' ').trim(),
+    comprador: (o.buyer && o.buyer.nickname) || '',
+    items, uds: items.reduce((n, i) => n + i.q, 0),
+    retirado: h.date_shipped, entregado: h.date_delivered, visita: h.date_first_visit, noEnt: h.date_not_delivered,
+  };
+}
+
 async function cargar(forzar){
   if (CARGANDO) return; CARGANDO = true;
-  const app = document.getElementById('app');
-  if (!DATA) app.innerHTML = '<div class="msg">Cargando envíos…</div>';
   document.getElementById('upd').textContent = 'actualizando…';
   try {
     const [snap, cond] = await Promise.all([
       fetch(`${SNAPSHOT_URL}/?action=get_snapshot&days=${DIAS_SNAPSHOT}`, {signal:timeout(20000)}).then(r => r.json()),
       getConductores(forzar),
     ]);
-    const hoy = HOY();
-    const envios = (snap.envios || []).map(e => {
-      const s = e.shipping || {}, o = (e.orders || [])[0] || {}, a = s.receiver_address || {}, h = s.status_history || {};
-      const seller = String((o.seller && o.seller.id) || '');
-      return {
-        id: String(s.id), seller, cuenta: CUENTAS[seller] || '?',
-        status: s.status, sub: s.substatus || '',
-        barrio: (a.neighborhood && a.neighborhood.name) || '', ciudad: (a.city && a.city.name) || '',
-        calle: [a.street_name, a.street_number].filter(Boolean).join(' '),
-        comprador: (o.buyer && o.buyer.nickname) || '',
-        items: (o.order_items || []).map(i => `${i.quantity}× ${(i.item && i.item.title) || ''}`).join(' · '),
-        retirado: h.date_shipped, entregado: h.date_delivered, visita: h.date_first_visit,
-      };
-    }).filter(e => CUENTAS[e.seller]);
-
-    const calle = envios.filter(e => e.status === 'shipped');
-    const entregadosHoy = envios.filter(e => e.status === 'delivered' && diaAR(e.entregado) === hoy);
-    const despachar = envios.filter(e => ['ready_to_ship','pending','handling'].includes(e.status));
-
-    // Conductor de cada paquete (lo anota el worker mientras el paquete está en camino)
-    const mem = {};
+    // Solo lo que ya escaneó (retiró) un conductor
+    ENVIOS = (snap.envios || []).map(armarEnvio).filter(e => CUENTAS[e.seller] && e.retirado && !NO_ESCANEADO.has(e.status));
+    SIN_WORKER = !cond;
     if (cond) {
-      for (const [sid, c] of Object.entries(cond.conductores || {})) mem[sid] = { d: String(c.driver_id), prev: c.prev_driver_id, visto: c.first_seen };
-      NOMBRES = cond.nombres || {};
-      REALES = cond.reales || {};
-      ML = cond.ml || {};
-      CLAVE = cond.clave || 'no';
+      MEM = {};
+      for (const [sid, c] of Object.entries(cond.conductores || {}))
+        MEM[sid] = { d: String(c.driver_id), prev: c.prev_driver_id ? String(c.prev_driver_id) : null };
+      NOMBRES = cond.nombres || {}; REALES = cond.reales || {}; ML = cond.ml || {}; CLAVE = cond.clave || 'no';
     }
-
-    DATA = { calle, entregadosHoy, despachar, mem, sinWorker: !cond, condAt: cond && cond.updated_at };
+    if (![0, 1, 2].map(diaMenos).includes(DIA)) DIA = HOY();
+    CARGADO = true;
     render();
     document.getElementById('upd').textContent = 'envíos ' + fmtHora.format(new Date(snap.updated_at || Date.now()))
-      + (cond && cond.updated_at ? ' · conductores ' + fmtHora.format(new Date(cond.updated_at)) : '');
+      + (cond && cond.updated_at ? ' · cond. ' + fmtHora.format(new Date(cond.updated_at)) : '');
   } catch (err) {
     console.error(err);
-    if (!DATA) app.innerHTML = `<div class="msg err">No pude cargar los envíos (${esc(err.message)}). Tocá 🔄 para reintentar.</div>`;
+    if (!CARGADO) document.getElementById('app').innerHTML = `<div class="msg err">No pude cargar los envíos (${esc(err.message)}). Tocá 🔄 para reintentar.</div>`;
     document.getElementById('upd').textContent = 'error al actualizar';
   } finally { CARGANDO = false; }
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   PANTALLA
+   ARMADO: paquete → conductor → paradas
 ══════════════════════════════════════════════════════════════════ */
 // "CAMILO BERON" → "Camilo Beron"
 const titulo = s => String(s || '').toLowerCase().replace(/(^|[\s'-])(\S)/g, (m, a, b) => a + b.toUpperCase());
-// Clave de grupo: el driver_id de ML, o "n:NOMBRE" si solo se sabe el nombre (de la página de la venta)
+// Clave de conductor: el driver_id de ML, "n:NOMBRE" si solo se sabe el nombre (página de la venta), "_sin" si nada
 function nombreDe(k){
+  if (k === '_sin') return 'Sin dato de conductor';
   const alias = lsGet(LS_ALIAS, {});
   if (alias[k]) return alias[k];
+  if (CUENTAS[k]) return `${CUENTAS[k]} (cuenta propia, sin pasar a un conductor)`;
   if (k.startsWith('n:')) return titulo(k.slice(2));
   return titulo(REALES[k]) || NOMBRES[k] || ('Conductor ' + k);
 }
-// Eventos de ML: "16 dic 19:11 | Comprador ausente." → "19:11 Comprador ausente" (si es de hoy)
-function evTexto(l){
-  const p = fmtDia.format(new Date()).split('-'), hoy = `${+p[2]} ${MESES[+p[1] - 1]} `;
-  let t = String(l).replace(/\s*\|\s*/, ' ').replace(/\.\s*$/, '');
-  return t.startsWith(hoy) ? t.slice(hoy.length) : t;
+function claveDe(e, porNombre){
+  if (MEM[e.id]) return MEM[e.id].d;
+  const real = ML[e.id] && ML[e.id].c;
+  return real ? (porNombre[real] || 'n:' + real) : '_sin';
 }
-function estadoDe(e){
-  if (e.status === 'delivered') return SUB[e.sub] || ['✅ Entregado', 't-green'];
-  if (e.status === 'shipped')   return SUB[e.sub] || ['🚚 En camino', 't-blue'];
-  if (e.status === 'not_delivered') return ['❌ No entregado', 't-red'];
-  return ['📦 Por despachar', 't-muted'];
+// El paquete "pertenece" al día elegido si ese día lo retiraron, lo visitaron o lo entregaron.
+// Hoy también se ve todo lo que sigue en la calle aunque lo hayan retirado antes.
+function enDia(e, d){
+  return [e.retirado, e.visita, e.entregado, e.noEnt].some(x => diaAR(x) === d) || (d === HOY() && e.status === 'shipped');
 }
-function filaPaquete(e){
-  const [txt, cls] = estadoDe(e), ml = ML[e.id];
-  const zona = [e.barrio, e.ciudad].filter((v, i, a) => v && a.indexOf(v) === i).join(', ') || 'Sin zona';
-  const tiempos = [
-    e.retirado ? 'retirado ' + hora(e.retirado) : '',
-    e.status === 'delivered' && e.entregado ? 'entregado ' + hora(e.entregado) : '',
-  ].filter(Boolean).join(' · ');
-  return `<div class="row">
-    <div class="z">${esc(zona)}<span class="cta ${esc(e.cuenta)}">${esc(e.cuenta)}</span></div>
-    <div class="st ${cls}">${esc(txt)}</div>
-    <div class="a">${esc(e.calle)}${e.comprador ? ' · ' + esc(e.comprador) : ''}</div>
-    <div class="id" data-copy="${esc(e.id)}" title="Copiar n° de envío">#${esc(e.id)}</div>
-    <div class="m" style="grid-column:1/-1">${esc(tiempos)}${e.items ? (tiempos ? ' · ' : '') + esc(e.items) : ''}</div>
-    ${ml && ml.ev && ml.ev.length ? `<div class="ev">📋 ${ml.ev.map(l => esc(evTexto(l))).join(' · ')}</div>` : ''}
-    ${ml && ml.s ? (/no va a afectar/i.test(ml.s) ? `<div class="m" style="grid-column:1/-1">✓ ${esc(ml.s)}</div>` : `<div class="rep">⚠️ ${esc(ml.s)}</div>`) : ''}
-  </div>`;
+// Estado para el mapa + cosas para revisar. Nivel: r = rojo, n = naranja, i = solo informativo
+function analizar(e){
+  const f = []; let est = 'cam';
+  const ahoraTarde = horaNum(Date.now()) >= HORA_LIMITE;
+  if (e.status === 'delivered') {
+    est = 'ent';
+    if (e.entregado && horaNum(e.entregado) >= HORA_LIMITE) f.push(['n', `Entregado tarde (${hora(e.entregado)})`]);
+    if (e.visita && e.entregado && ms(e.entregado) - ms(e.visita) > 30 * 60000) f.push(['n', `Entregado en otra visita (la 1ª fue ${hora(e.visita)})`]);
+  } else if (e.status === 'not_delivered') {
+    est = 'prob'; f.push(['r', 'No entregado' + (e.noEnt ? ` (${hora(e.noEnt)})` : '')]);
+  } else if (e.status === 'cancelled') {
+    est = 'prob'; f.push(['r', 'Venta cancelada con el paquete en la calle']);
+  } else if (e.status === 'shipped') {
+    if (PROBLEMA.has(e.sub)) { est = 'prob'; f.push([/absent|failed/.test(e.sub) ? 'r' : 'n', SUB[e.sub][0].replace(/^\S+\s/, '')]); }
+    if (diaAR(e.retirado) < HOY()) f.push(['n', `En la calle desde el ${diaCorto(diaAR(e.retirado))}`]);
+    else if (ahoraTarde) f.push(['r', `Sin entregar y ya son más de las ${HORA_LIMITE}`]);
+  }
+  if (e.status !== 'delivered' && e.visita && horaNum(e.visita) >= HORA_LIMITE)
+    f.push(['r', `Pasó después de las ${HORA_LIMITE} (${hora(e.visita)}): afecta tu reputación`]);
+  const m = MEM[e.id];
+  // pasó de un conductor a otro (que antes estuviera en tu propia cuenta es lo normal: no se avisa)
+  if (m && m.prev && !CUENTAS[m.prev]) f.push(['i', `Antes lo tenía ${nombreDe(m.prev)}`]);
+  const ml = ML[e.id];
+  if (ml && ml.s && !/no va a afectar/i.test(ml.s)) f.push(['r', ml.s]);
+  return { est, f, rev: f.some(x => x[0] !== 'i') };
 }
-function coincide(e, q, conductor){
-  if (!q) return true;
-  const t = [e.id, e.barrio, e.ciudad, e.calle, e.comprador, e.cuenta, conductor, ML[e.id] && ML[e.id].c].join(' ').toLowerCase();
+const ordenT = e => ms(e.entregado) || ms(e.noEnt) || ms(e.visita) || Infinity;
+
+function armarParadas(lista){
+  const m = new Map();
+  for (const p of lista) {
+    const pos = p.e.lat != null ? p.e.lat.toFixed(4) + ',' + p.e.lng.toFixed(4) : 'x' + p.e.id;
+    const key = p.k + '|' + pos;
+    if (!m.has(key)) m.set(key, { key, k: p.k, lat: p.e.lat, lng: p.e.lng, pk: [] });
+    m.get(key).pk.push(p);
+  }
+  for (const s of m.values()) {
+    s.est = s.pk.some(p => p.a.est === 'prob') ? 'prob' : s.pk.some(p => p.a.est === 'cam') ? 'cam' : 'ent';
+    s.rev = s.pk.some(p => p.a.rev);
+    s.t = Math.min(...s.pk.map(p => ordenT(p.e)));
+    s.ret = Math.min(...s.pk.map(p => ms(p.e.retirado) || Infinity));
+  }
+  return [...m.values()];
+}
+
+function armarConductores(paradas){
+  const g = new Map();
+  for (const s of paradas) { if (!g.has(s.k)) g.set(s.k, { k: s.k, paradas: [] }); g.get(s.k).paradas.push(s); }
+  const ahora = Date.now();
+  for (const d of g.values()) {
+    // orden del recorrido: lo entregado/visitado por hora, después lo pendiente
+    d.paradas.sort((a, b) => a.t - b.t || a.ret - b.ret);
+    d.paradas.forEach((s, i) => s.n = i + 1);
+    const pk = d.paradas.flatMap(s => s.pk);
+    d.nPk = pk.length;
+    d.ent = pk.filter(p => p.a.est === 'ent').length;
+    d.cam = pk.filter(p => p.a.est === 'cam').length;
+    d.prob = pk.filter(p => p.a.est === 'prob').length;
+    d.rev = pk.filter(p => p.a.rev).length;
+    d.pend = pk.filter(p => p.e.status === 'shipped').length;
+    // los que todavía tiene que ir a entregar (sin visita: un ausente/reprogramado ya pasó)
+    d.activos = pk.filter(p => p.e.status === 'shipped' && !p.e.visita && !PROBLEMA.has(p.e.sub)).length;
+    d.cuentas = [...new Set(pk.map(p => p.e.cuenta))];
+    const t = f => pk.map(p => ms(p.e[f])).filter(x => x && DIA === diaAR(x));
+    const ret = t('retirado'), ent = t('entregado');
+    d.retiro = ret.length ? Math.min(...ret) : null;
+    d.primera = ent.length ? Math.min(...ent) : null;
+    d.ultima = ent.length ? Math.max(...ent) : null;
+    const desde = d.ultima || d.retiro;
+    d.quieto = DIA === HOY() && d.k !== '_sin' && !CUENTAS[d.k] && d.activos > 0 && desde && (ahora - desde) / 60000 > SIN_MOVER_MIN ? desde : null;
+  }
+  return [...g.values()].sort((a, b) =>
+    (a.k === '_sin') - (b.k === '_sin') || b.pend - a.pend || b.rev - a.rev || b.nPk - a.nPk);
+}
+
+function coincide(p, q){
+  const e = p.e;
+  const t = [e.id, e.venta, e.zona, e.calle, e.comprador, e.cuenta, nombreDe(p.k), NOMBRES[p.k], ML[e.id] && ML[e.id].c].join(' ').toLowerCase();
   return t.includes(q);
 }
 
-function render(){
-  const { calle, entregadosHoy, despachar, mem } = DATA;
-  const q = document.getElementById('q').value.trim().toLowerCase();
-  document.getElementById('nCalle').textContent = calle.length;
-  document.getElementById('nEnt').textContent = entregadosHoy.length;
-  document.getElementById('nDesp').textContent = despachar.length;
-  document.querySelectorAll('.stat').forEach(s => s.classList.toggle('on', s.dataset.f === FILTRO));
+/* ══════════════════════════════════════════════════════════════════
+   PANTALLA
+══════════════════════════════════════════════════════════════════ */
+function colorDe(k){ let h = 0; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},42%,34%)`; }
+function avatar(k){
+  if (k === '_sin') return `<div class="ava" style="background:var(--card2)">❔</div>`;
+  const n = nombreDe(k);
+  const ini = CUENTAS[k] ? '🏪' : /^Conductor \d/.test(n) ? '🏍️' : n.split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  return `<div class="ava" style="background:${colorDe(k)}">${esc(ini)}</div>`;
+}
+const cuentasHTML = cs => cs.map(c => `<span class="cta ${esc(c)}">${esc(c)}</span>`).join('');
+const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
 
-  // Armar grupos por conductor: el driver_id que anotó el servicio; si no lo llegó a anotar pero la
-  // página de la venta dio el nombre, se suma a ese conductor (o a un grupo con ese nombre).
+function lineaTiempos(d){
+  const x = [];
+  if (d.retiro) x.push(`retiró ${fmtHora.format(new Date(d.retiro))}`);
+  if (d.ultima) x.push(`última entrega ${fmtHora.format(new Date(d.ultima))}` + (DIA === HOY() ? ` (${hace(d.ultima)})` : ''));
+  return x.join(' · ');
+}
+function pillsHTML(d){
+  return `<span class="pill">📍 ${plural(d.paradas.length, 'parada')}${d.nPk > d.paradas.length ? ` · ${d.nPk} paq.` : ''}</span>`
+    + (d.ent ? `<span class="pill green">✅ ${d.ent}</span>` : '')
+    + (d.cam ? `<span class="pill blue">🚚 ${d.cam}</span>` : '')
+    + (d.prob ? `<span class="pill red">✖ ${d.prob}</span>` : '')
+    + (d.rev ? `<span class="pill orange">⚠️ ${plural(d.rev, 'para revisar', 'para revisar')}</span>` : '');
+}
+function barraHTML(d){
+  const t = d.nPk || 1;
+  return `<div class="bar"><i class="g" style="width:${d.ent * 100 / t}%"></i><i class="b" style="width:${d.cam * 100 / t}%"></i><i class="r" style="width:${d.prob * 100 / t}%"></i></div>`;
+}
+function tarjetaHTML(d){
+  const sub = d.k === '_sin'
+    ? 'Se entregaron antes de que el servicio anotara el conductor' + (CLAVE === 'ok' ? ' y ML todavía no dio el nombre' : '')
+    : lineaTiempos(d) + (d.quieto ? ` · <span class="q">⏸ ${duracion((Date.now() - d.quieto) / 60000)} sin entregar</span>` : '');
+  return `<div class="drv" data-sel="${esc(d.k)}">
+    <div class="drv-h">${avatar(d.k)}
+      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${cuentasHTML(d.cuentas)}</div><div class="sub">${sub || '&nbsp;'}</div></div>
+      <div class="chev">›</div>
+    </div>
+    <div class="pills">${pillsHTML(d)}</div>
+    ${barraHTML(d)}
+  </div>`;
+}
+
+function estadoDe(e){
+  if (e.status === 'delivered') return SUB[e.sub] && e.sub === 'address_mismatch' ? SUB[e.sub] : ['✅ Entregado', 't-green'];
+  if (e.status === 'shipped')   return SUB[e.sub] || ['🚚 En camino', 't-blue'];
+  if (e.status === 'not_delivered') return ['❌ No entregado', 't-red'];
+  if (e.status === 'cancelled') return ['🚫 Cancelado', 't-red'];
+  return [e.status, 't-muted'];
+}
+function evTexto(l){
+  const hoy = diaCorto(HOY()) + ' ';
+  let t = String(l).replace(/\s*\|\s*/, ' ').replace(/\.\s*$/, '');
+  return t.startsWith(hoy) ? t.slice(hoy.length) : t;
+}
+function paqueteHTML(p, corto){
+  const e = p.e, [txt, cls] = estadoDe(e), ml = ML[e.id];
+  const tiempos = [
+    e.retirado ? 'retiró ' + hora(e.retirado) : '',
+    e.visita && !(e.entregado && ms(e.entregado) - ms(e.visita) < 5 * 60000) ? '1ª visita ' + hora(e.visita) : '',
+    e.entregado ? 'entregó ' + hora(e.entregado) : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="pk">
+    <div><span class="st ${cls}">${esc(txt)}</span> · ${esc(e.comprador || 'comprador')}${cuentasHTML([e.cuenta])}
+      ${corto ? '' : ` · <span class="id" data-copy="${esc(e.id)}" title="Copiar n° de envío">#${esc(e.id)}</span>`}</div>
+    <div class="m">${esc(tiempos)}${e.uds ? ` · ${plural(e.uds, 'unidad', 'unidades')}` : ''}</div>
+    ${p.a.f.map(([n, t]) => `<div class="fl ${n}">${n === 'i' ? '↪' : '⚠️'} ${esc(t)}</div>`).join('')}
+    ${ml && ml.ev && ml.ev.length ? `<div class="ev">📋 ${ml.ev.map(l => esc(evTexto(l))).join(' · ')}</div>` : ''}
+    ${ml && ml.s && /no va a afectar/i.test(ml.s) ? `<div class="fl i">✓ ${esc(ml.s)}</div>` : ''}
+    ${corto ? '' : `<div class="it">${esc(e.items.map(i => `${i.q}× ${i.t}`).join(' · '))}</div>`}
+  </div>`;
+}
+function paradaHTML(s){
+  const e0 = s.pk[0].e;
+  const ref = [...new Set(s.pk.map(p => p.e.ref).filter(Boolean))][0];
+  return `<div class="stop${FOCO === s.key ? ' sel' : ''}" data-stop="${esc(s.key)}">
+    <div class="pin ${s.est}${s.rev ? ' rev' : ''}">${s.n}</div>
+    <div class="sbody">
+      <div class="addr">${esc(e0.calle)}</div>
+      <div class="zona">${esc(e0.zona || 'Sin zona')}${s.pk.length > 1 ? ` · <b>${s.pk.length} paquetes acá</b>` : ''}</div>
+      ${s.pk.map(p => paqueteHTML(p, false)).join('')}
+      ${ref ? `<div class="ref">“${esc(ref)}”</div>` : ''}
+      ${s.lat != null ? `<div class="acc"><a href="${mapsUrl(s.lat, s.lng)}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>` : ''}
+    </div>
+  </div>`;
+}
+function detalleHTML(d){
+  const sub = d.k === '_sin' ? 'Paquetes sin conductor anotado'
+    : d.k.startsWith('n:') ? 'Nombre según la página de ML' : 'ML ' + esc(NOMBRES[d.k] || d.k);
+  const tl = [];
+  if (d.retiro) tl.push(`Retiró <b>${fmtHora.format(new Date(d.retiro))}</b>`);
+  if (d.primera) tl.push(`1ª entrega <b>${fmtHora.format(new Date(d.primera))}</b>`);
+  if (d.ultima && d.ultima !== d.primera) tl.push(`última <b>${fmtHora.format(new Date(d.ultima))}</b>`);
+  let ritmo = '';
+  if (d.retiro && d.ultima && d.ent > 1) ritmo = ` · <b>${d.ent} entregas en ${duracion((d.ultima - d.retiro) / 60000)}</b>`;
+  const pend = d.paradas.filter(s => s.est !== 'ent').length;
+  return `<button class="back" data-back>← Todos los conductores</button>
+  <div class="det">
+    <div class="drv-h">${avatar(d.k)}
+      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${d.k !== '_sin' ? ` <button class="edit" data-alias="${esc(d.k)}" title="Ponerle otro nombre">✏️</button>` : ''}${cuentasHTML(d.cuentas)}</div>
+      <div class="sub">${sub}</div></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>${d.paradas.length}</b><span>📍 paradas</span></div>
+      <div class="kpi"><b class="t-green">${d.ent}</b><span>✅ entregados</span></div>
+      <div class="kpi"><b class="t-blue">${d.cam}</b><span>🚚 en camino</span></div>
+      <div class="kpi"><b class="${d.rev ? 't-orange' : ''}">${d.rev}</b><span>⚠️ revisar</span></div>
+    </div>
+    ${tl.length ? `<div class="tl">${tl.join(' → ')}${ritmo}</div>` : ''}
+    ${d.quieto ? `<div class="alerta">⏸ Hace ${duracion((Date.now() - d.quieto) / 60000)} que no entrega nada y le ${d.activos === 1 ? 'queda 1 paquete sin visitar' : `quedan ${d.activos} paquetes sin visitar`}.</div>` : ''}
+  </div>
+  <div class="sec">Recorrido · ${plural(d.paradas.length, 'parada')}${pend ? ` · ${pend} sin entregar` : ''}</div>
+  ${d.paradas.map(paradaHTML).join('')}`;
+}
+function notaHTML(){
+  if (SIN_WORKER) return `<div class="note err">⚠️ No pude leer los conductores (el servicio <b>mikra-flex-conductores</b> no responde). Muestro los envíos igual, sin conductor.</div>`;
+  if (CLAVE === 'ok') return '';
+  if (CLAVE === 'error') return `<div class="note">ℹ️ No pude verificar la clave del stock ahora: muestro los conductores sin el nombre real. Tocá 🔄 para reintentar.</div>`;
+  return `<div class="note">🔒 ${CLAVE === 'mal' ? '<b class="err">La clave guardada no sirve.</b> ' : ''}Con la <b>clave del stock</b> vas a ver el
+    nombre real de cada conductor y lo que anotó ML de cada paquete (ausente, reprogramado, reputación).
+    <form class="clave" id="fClave"><input type="password" id="iClave" placeholder="Clave del stock" autocomplete="current-password"><button>Ver nombres</button></form></div>`;
+}
+
+let VISTA = { conds: [], paradas: [] };
+function render(){
+  if (!CARGADO) return;
+  const q = document.getElementById('q').value.trim().toLowerCase();
   const porNombre = {};
   for (const [d, n] of Object.entries(REALES)) porNombre[n] = d;
-  const grupos = new Map(), sinDato = [];
-  const lista = FILTRO === 'calle' ? calle : FILTRO === 'entregados' ? entregadosHoy : [...calle, ...entregadosHoy];
-  if (FILTRO !== 'despachar') for (const e of lista) {
-    const m = mem[e.id], real = ML[e.id] && ML[e.id].c;
-    const k = m ? m.d : real ? (porNombre[real] || 'n:' + real) : '';
-    if (!coincide(e, q, k ? nombreDe(k) : '')) continue;
-    if (!k) { sinDato.push(e); continue; }
-    if (!grupos.has(k)) grupos.set(k, []);
-    grupos.get(k).push(e);
-  }
-  const orden = [...grupos.entries()].map(([d, pk]) => {
-    const enCalle = pk.filter(e => e.status === 'shipped').length;
-    const ent = pk.filter(e => e.status === 'delivered').length;
-    const prob = pk.filter(e => e.status === 'shipped' && PROBLEMA.has(e.sub)).length;
-    return { d, pk, enCalle, ent, prob };
-  }).sort((a, b) => b.enCalle - a.enCalle || b.ent - a.ent);
 
-  let html = DATA.sinWorker
-    ? `<div class="note err">⚠️ No pude leer los conductores (el servicio <b>mikra-flex-conductores</b> no responde). Muestro los envíos igual, sin conductor.</div>`
-    : CLAVE === 'ok'
-    ? `<div class="note">ℹ️ El conductor de cada paquete lo anota un servicio cada 10 minutos mientras está en camino.
-      El <b>nombre real</b> y lo que anotó ML (📋 ausente, reprogramado…) salen de la página de cada venta (script Choferes Flex):
-      aparecen cuando el conductor ya entregó algo. Con ✏️ le ponés otro nombre.</div>`
-    : CLAVE === 'error'
-    ? `<div class="note">ℹ️ No pude verificar la clave del stock ahora: muestro los conductores sin el nombre real. Tocá 🔄 para reintentar.</div>`
-    : `<div class="note">🔒 ${CLAVE === 'mal' ? '<b class="err">La clave guardada no sirve.</b> ' : ''}Con la <b>clave del stock</b> vas a ver el
-      nombre real de cada conductor y lo que anotó ML de cada paquete (ausente, reprogramado, reputación).
-      <form class="clave" id="fClave"><input type="password" id="iClave" placeholder="Clave del stock" autocomplete="current-password"><button>Ver nombres</button></form></div>`;
+  const delDia = ENVIOS.filter(e => enDia(e, DIA)).map(e => { const k = claveDe(e, porNombre); return { e, k, a: analizar(e) }; });
 
-  if (FILTRO !== 'despachar') {
-    if (!orden.length && !sinDato.length) html += `<div class="msg">No hay paquetes ${q ? 'que coincidan con la búsqueda' : 'en la calle ni entregados hoy'}.</div>`;
-    for (const g of orden) {
-      const total = g.enCalle + g.ent, pct = total ? Math.round(g.ent * 100 / total) : 0;
-      const cuentas = [...new Set(g.pk.map(e => e.cuenta))].join(' + ');
-      const pk = g.pk.slice().sort((a, b) => (a.status === 'shipped' ? 0 : 1) - (b.status === 'shipped' ? 0 : 1) || String(b.retirado || '').localeCompare(String(a.retirado || '')));
-      const open = abiertos.has(g.d) || !!q;
-      html += `<div class="drv${open ? ' open' : ''}" data-d="${esc(g.d)}">
-        <div class="drv-h" data-toggle="${esc(g.d)}">
-          <div class="ava">🏍️</div>
-          <div class="drv-n">
-            <div class="name">${esc(nombreDe(g.d))} <button class="edit" data-alias="${esc(g.d)}" title="Ponerle nombre">✏️</button></div>
-            <div class="sub">${esc(cuentas)} · ${g.d.startsWith('n:') ? 'según la página de ML' : 'ML ' + esc(NOMBRES[g.d] || g.d)}</div>
-          </div>
-          <div class="counts">
-            ${g.enCalle ? `<span class="pill blue">🚚 ${g.enCalle} en camino</span>` : ''}
-            ${g.ent ? `<span class="pill green">✅ ${g.ent} entregados</span>` : ''}
-            ${g.prob ? `<span class="pill orange">⚠️ ${g.prob} con problema</span>` : ''}
-          </div>
-        </div>
-        <div class="bar"><i style="width:${pct}%"></i></div>
-        <div class="pk">${pk.map(filaPaquete).join('')}</div>
-      </div>`;
-    }
-    if (sinDato.length) {
-      const open = abiertos.has('_sin') || !!q;
-      html += `<div class="sec">Sin dato de conductor</div>
-      <div class="drv${open ? ' open' : ''}">
-        <div class="drv-h" data-toggle="_sin">
-          <div class="ava">❔</div>
-          <div class="drv-n"><div class="name">${sinDato.length} paquete${sinDato.length === 1 ? '' : 's'}</div>
-          <div class="sub">Se entregaron antes de que el servicio anotara el conductor${CLAVE === 'ok' ? ' y la página de ML todavía no dio el nombre' : ''}</div></div>
-        </div>
-        <div class="pk">${sinDato.map(filaPaquete).join('')}</div>
-      </div>`;
-    }
+  // Días + números de arriba (del día completo, sin filtro)
+  document.getElementById('dias').innerHTML = [0, 1, 2].map(diaMenos)
+    .map(d => `<button class="dia${d === DIA ? ' on' : ''}" data-dia="${d}">${nombreDia(d)}</button>`).join('');
+  document.getElementById('nCalle').textContent = delDia.filter(p => p.e.status === 'shipped').length;
+  document.getElementById('lCalle').textContent = DIA === HOY() ? 'En la calle' : 'Sin entregar';
+  document.getElementById('nEnt').textContent = delDia.filter(p => p.e.status === 'delivered').length;
+  document.getElementById('nRev').textContent = delDia.filter(p => p.a.rev).length;
+  document.getElementById('nCond').textContent = new Set(delDia.map(p => p.k).filter(k => k !== '_sin')).size;
+  document.querySelectorAll('.stat').forEach(s => s.classList.toggle('on', s.dataset.f === FILTRO && !!FILTRO));
+  medirHeader();
+
+  let lista = delDia.filter(p => FILTRO === 'calle' ? p.e.status === 'shipped' : FILTRO === 'ent' ? p.e.status === 'delivered' : FILTRO === 'rev' ? p.a.rev : true);
+  if (q) lista = lista.filter(p => coincide(p, q));
+  const paradas = armarParadas(lista);
+  const conds = armarConductores(paradas);
+  VISTA = { conds, paradas };
+
+  let d = SEL && conds.find(x => x.k === SEL);
+  if (SEL && !d) {
+    // el conductor elegido no tiene nada con este filtro/día: igual mostrar su ficha vacía
+    d = { k: SEL, paradas: [], nPk: 0, ent: 0, cam: 0, prob: 0, rev: 0, pend: 0, activos: 0, cuentas: [] };
   }
 
-  if (FILTRO === 'despachar' || FILTRO === '') {
-    const dsp = despachar.filter(e => coincide(e, q, ''));
-    if (FILTRO === 'despachar' || dsp.length) {
-      const porCuenta = {}; dsp.forEach(e => porCuenta[e.cuenta] = (porCuenta[e.cuenta] || 0) + 1);
-      const open = abiertos.has('_desp') || FILTRO === 'despachar' || !!q;
-      html += `<div class="sec">Todavía sin conductor</div>
-      <div class="drv${open ? ' open' : ''}">
-        <div class="drv-h" data-toggle="_desp">
-          <div class="ava">📦</div>
-          <div class="drv-n"><div class="name">${dsp.length} por despachar</div>
-          <div class="sub">${Object.entries(porCuenta).map(([c, n]) => `${esc(c)} ${n}`).join(' · ') || 'Nada pendiente'}</div></div>
-        </div>
-        <div class="pk">${dsp.map(filaPaquete).join('') || '<div class="msg">Nada por despachar.</div>'}</div>
-      </div>`;
-    }
+  let html = '';
+  if (d) {
+    html = detalleHTML(d) + (d.paradas.length ? '' : `<div class="msg">No tiene paquetes ${FILTRO || q ? 'con este filtro' : 'este día'}.</div>`);
+  } else {
+    html = notaHTML();
+    const conDato = conds.filter(x => x.k !== '_sin'), sin = conds.find(x => x.k === '_sin');
+    if (!conds.length) html += `<div class="msg">No hay paquetes ${q || FILTRO ? 'con este filtro' : DIA === HOY() ? 'en la calle ni entregados hoy' : 'ese día'}.</div>`;
+    const quietos = conDato.filter(x => x.quieto);
+    if (quietos.length) html += `<div class="note" style="border-color:rgba(240,136,62,.5);color:var(--orange)">⏸ ${plural(quietos.length, 'conductor')} con paquetes sin visitar y sin entregar nada hace más de ${SIN_MOVER_MIN / 60} h: ${quietos.map(x => esc(nombreDe(x.k))).join(', ')}.</div>`;
+    html += conDato.map(tarjetaHTML).join('');
+    if (sin) html += `<div class="sec">Sin dato de conductor</div>` + tarjetaHTML(sin);
   }
   document.getElementById('app').innerHTML = html;
+  dibujarMapa(d ? d.paradas : paradas, !!d);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   MAPA (Leaflet + OpenStreetMap)
+══════════════════════════════════════════════════════════════════ */
+let MAP = null, CAPA = null, MARCAS = {};
+function initMap(){
+  if (!window.L) { document.body.classList.add('nomap'); return; }
+  MAP = L.map('map', { zoomControl: false }).setView([-34.61, -58.44], 11);
+  L.control.zoom({ position: 'bottomright' }).addTo(MAP);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+  }).addTo(MAP);
+  CAPA = L.layerGroup().addTo(MAP);
+  // la leyenda queda arriba del mapa: se esconde mientras hay un globito abierto
+  const ley = document.querySelector('.leyenda');
+  MAP.on('popupopen', () => ley.style.opacity = 0);
+  MAP.on('popupclose', () => ley.style.opacity = 1);
+  // botones dentro de los globitos
+  MAP.getContainer().addEventListener('click', ev => {
+    const b = ev.target.closest('[data-sel]');
+    if (b) { ev.preventDefault(); elegir(b.dataset.sel); }
+  });
+}
+function popupHTML(s, general){
+  const e0 = s.pk[0].e;
+  return `<div class="pop">
+    <b>${general ? '' : s.n + '. '}${esc(e0.calle)}</b><div class="mut">${esc(e0.zona || '')}</div>
+    <div class="mut">🏍️ ${esc(nombreDe(s.k))}</div>
+    ${s.pk.map(p => paqueteHTML(p, true)).join('')}
+    <div class="acc">${general && s.k !== '_sin' ? `<button data-sel="${esc(s.k)}">Ver su recorrido</button>` : ''}
+      <a href="${mapsUrl(s.lat, s.lng)}" target="_blank" rel="noopener">Google Maps ↗</a></div>
+  </div>`;
+}
+function dibujarMapa(paradas, conductor){
+  if (!MAP) return;
+  CAPA.clearLayers(); MARCAS = {};
+  const pts = [];
+  for (const s of paradas) {
+    if (s.lat == null) continue;
+    let m;
+    if (conductor) {
+      m = L.marker([s.lat, s.lng], {
+        icon: L.divIcon({ className: '', html: `<div class="pin ${s.est}${s.rev ? ' rev' : ''}${FOCO === s.key ? ' sel' : ''}">${s.n}</div>`, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] }),
+        zIndexOffset: s.est === 'prob' ? 600 : s.est === 'cam' ? 300 : 0,
+      });
+    } else {
+      m = L.circleMarker([s.lat, s.lng], { radius: 7, weight: s.rev ? 3 : 1.5, color: s.rev ? '#f0883e' : '#0d1117', fillColor: COLOR[s.est], fillOpacity: .95 });
+      m.bindTooltip(esc(nombreDe(s.k)), { direction: 'top', offset: [0, -6] });
+    }
+    m.bindPopup(() => popupHTML(s, !conductor), { maxWidth: 290 });
+    m.on('click', () => { if (conductor) marcarFila(s.key); });
+    m.addTo(CAPA); MARCAS[s.key] = m; pts.push([s.lat, s.lng]);
+  }
+  if (conductor) {
+    // recorrido: las paradas ya entregadas/visitadas, en el orden en que pasó
+    const ruta = paradas.filter(s => s.lat != null && isFinite(s.t)).map(s => [s.lat, s.lng]);
+    if (ruta.length > 1) L.polyline(ruta, { color: '#3fb950', weight: 3, opacity: .7, dashArray: '6 7' }).addTo(CAPA);
+  }
+  if (encuadrar && pts.length) {
+    MAP.fitBounds(pts, { padding: [36, 36], maxZoom: 15 });
+    encuadrar = false;
+  }
+}
+function marcarFila(key){
+  FOCO = key;
+  document.querySelectorAll('.stop').forEach(el => el.classList.toggle('sel', el.dataset.stop === key));
+  const el = document.querySelector(`.stop[data-stop="${CSS.escape(key)}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function enfocar(key){
+  FOCO = key;
+  const m = MARCAS[key];
+  document.querySelectorAll('.stop').forEach(el => el.classList.toggle('sel', el.dataset.stop === key));
+  if (!m || !MAP) return;
+  if (document.body.classList.contains('sinmapa') && innerWidth < 980) mostrarMapa(true);
+  if (innerWidth < 980) window.scrollTo({ top: 0, behavior: 'smooth' });
+  MAP.setView(m.getLatLng(), Math.max(MAP.getZoom(), 15));
+  m.openPopup();
+}
+function mostrarMapa(si){
+  document.body.classList.toggle('sinmapa', !si);
+  lsSet(LS_MAPA, si);
+  if (si && MAP) setTimeout(() => MAP.invalidateSize(), 50);
 }
 
 /* ══════════════════════════════════════════════════════════════════
    EVENTOS
 ══════════════════════════════════════════════════════════════════ */
+function elegir(k){
+  if (MAP) MAP.closePopup();
+  SEL = k; FOCO = null; encuadrar = true;
+  history.pushState({ sel: k }, '');
+  render();
+  (innerWidth < 980 ? window : document.getElementById('app')).scrollTo({ top: 0 });
+}
+function volver(){
+  if (history.state && history.state.sel) history.back();
+  else { SEL = null; FOCO = null; encuadrar = true; render(); }
+}
+window.addEventListener('popstate', ev => {
+  SEL = (ev.state && ev.state.sel) || null; FOCO = null; encuadrar = true; if (MAP) MAP.closePopup(); render();
+});
+
 document.getElementById('app').addEventListener('click', ev => {
   const al = ev.target.closest('[data-alias]');
   if (al) {
@@ -353,9 +675,13 @@ document.getElementById('app').addEventListener('click', ev => {
     lsSet(LS_ALIAS, alias); render(); return;
   }
   const cp = ev.target.closest('[data-copy]');
-  if (cp) { navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('N° de envío copiado'), () => {}); return; }
-  const tg = ev.target.closest('[data-toggle]');
-  if (tg) { const k = tg.dataset.toggle; abiertos.has(k) ? abiertos.delete(k) : abiertos.add(k); tg.parentElement.classList.toggle('open'); }
+  if (cp) { ev.stopPropagation(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('N° de envío copiado'), () => {}); return; }
+  if (ev.target.closest('a')) return;
+  if (ev.target.closest('[data-back]')) { volver(); return; }
+  const sel = ev.target.closest('[data-sel]');
+  if (sel) { elegir(sel.dataset.sel); return; }
+  const st = ev.target.closest('[data-stop]');
+  if (st) enfocar(st.dataset.stop);
 });
 document.getElementById('app').addEventListener('submit', ev => {
   if (ev.target.id !== 'fClave') return;
@@ -365,13 +691,26 @@ document.getElementById('app').addEventListener('submit', ev => {
   try { localStorage.setItem(LS_CLAVE, v); } catch {}
   toast('Verificando clave…'); cargar();
 });
+document.getElementById('dias').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-dia]'); if (!b || b.dataset.dia === DIA) return;
+  DIA = b.dataset.dia; FOCO = null; encuadrar = true; render();
+});
 document.querySelectorAll('.stat').forEach(s => s.addEventListener('click', () => {
-  FILTRO = FILTRO === s.dataset.f ? '' : s.dataset.f; if (DATA) render();
+  FILTRO = !s.dataset.f || FILTRO === s.dataset.f ? '' : s.dataset.f; encuadrar = true; render();
 }));
-document.getElementById('q').addEventListener('input', () => DATA && render());
+let tq; document.getElementById('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => { encuadrar = true; render(); }, 200); });
 document.getElementById('btnRef').addEventListener('click', () => cargar(true));
+document.getElementById('btnMapa').addEventListener('click', () => mostrarMapa(document.body.classList.contains('sinmapa')));
+function medirHeader(){ document.documentElement.style.setProperty('--hdr', document.getElementById('hdr').offsetHeight + 'px'); if (MAP) MAP.invalidateSize(); }
+addEventListener('resize', medirHeader);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cargar(); });
 setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 5 * 60 * 1000);
+
+if (lsGet(LS_MAPA, true) === false) document.body.classList.add('sinmapa');
+// si recargás estando en un conductor, el navegador recuerda cuál era: volver a abrirlo
+SEL = (history.state && history.state.sel) || null;
+medirHeader();
+initMap();
 cargar();
 </script>
 </body>
