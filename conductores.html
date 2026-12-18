@@ -3,15 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#ffffff">
 <title>Conductores Flex</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
+  /* Modo día (por defecto) y modo noche (botón 🌙, se recuerda en el dispositivo) */
   :root{
-    --bg:#0d1117; --card:#161b22; --card2:#1c2230; --line:#2a3140; --txt:#e6edf3; --muted:#8b949e;
-    --blue:#58a6ff; --green:#3fb950; --orange:#f0883e; --red:#f85149; --grey:#6e7681;
-    --mikra:#a371f7; --chaya:#ff7eb6; --hdr:150px;
+    --bg:#f3f5f8; --card:#ffffff; --card2:#eef2f6; --line:#d9dfe7; --line2:#b6c0cc; --txt:#1c2128; --muted:#5f6b78;
+    --blue:#0b6bcb; --green:#1f883d; --orange:#c05600; --red:#d1242f; --grey:#6e7681;
+    --hdrbg:rgba(255,255,255,.96); --sel:#e7f0fb; --glass:rgba(255,255,255,.92); --pinb:#ffffff; --pintxt:#ffffff; --ontxt:#ffffff;
+    --warnbg:rgba(192,86,0,.08); --warnline:rgba(192,86,0,.35);
+    /* barras del análisis: colores de estado (siempre con ícono + texto al lado) */
+    --s-ok:#0aac23; --s-aus:#fbb315; --s-mal:#dc3c3d; --s-curso:#9aa5b1;
+    --hdr:150px;
+  }
+  body.noche{
+    --bg:#0d1117; --card:#161b22; --card2:#1c2230; --line:#2a3140; --line2:#3a4456; --txt:#e6edf3; --muted:#8b949e;
+    --blue:#58a6ff; --green:#3fb950; --orange:#f0883e; --red:#f85149;
+    --hdrbg:rgba(13,17,23,.96); --sel:#14233a; --glass:rgba(13,17,23,.85); --pinb:#0d1117; --pintxt:#0d1117; --ontxt:#0d1117;
+    --warnbg:rgba(240,136,62,.12); --warnline:rgba(240,136,62,.4); --s-curso:#5c6773;
   }
   *{box-sizing:border-box}
   html,body{margin:0}
@@ -21,16 +32,19 @@
   a{color:var(--blue)}
 
   /* ── Encabezado ── */
-  header{position:relative;z-index:1100;background:rgba(13,17,23,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px}
-  .top{display:flex;align-items:center;gap:8px}
+  header{position:relative;z-index:1100;background:var(--hdrbg);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px}
+  .top{display:flex;align-items:center;gap:6px}
   h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
   .upd{color:var(--muted);font-size:12px;text-align:right}
+  .top button{padding:6px 9px}
+  #btnAna.on{background:var(--blue);border-color:var(--blue);color:var(--ontxt)}
   .dias{display:flex;gap:6px;margin-top:9px;overflow-x:auto}
   .dia{padding:4px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
-  .dia.on{background:var(--blue);border-color:var(--blue);color:#0d1117;font-weight:600}
+  .dia.on{background:var(--blue);border-color:var(--blue);color:var(--ontxt);font-weight:600}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}
   .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px;cursor:pointer;min-width:0}
-  .stat.on{border-color:var(--blue);background:#14233a}
+  .stat.on{border-color:var(--blue);background:var(--sel)}
+  body.analisis .dias, body.analisis .stats, body.analisis .search{display:none}
   .stat b{display:flex;align-items:center;gap:5px;font-size:20px;line-height:1.2}
   .stat b i{font-style:normal;font-size:14px} .stat b em{font-style:normal}
   .stat span{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
@@ -39,21 +53,23 @@
 
   /* ── Mapa + lista ── */
   #mapBox{position:relative;height:42vh;min-height:250px;border-bottom:1px solid var(--line)}
-  #map{position:absolute;inset:0;background:#10151c}
-  body.sinmapa #mapBox, body.nomap #mapBox{display:none}
-  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.88) saturate(.45)}
+  #map{position:absolute;inset:0;background:var(--bg)}
+  body.sinmapa #mapBox, body.nomap #mapBox, body.analisis #mapBox{display:none!important}
+  /* día: el mapa de siempre, un poco más claro y menos chillón · noche: invertido */
+  .leaflet-tile-pane{filter:saturate(.55) brightness(1.03)}
+  body.noche .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.88) contrast(.88) saturate(.45)}
   .leaflet-container{font:inherit}
-  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--txt);border:1px solid var(--line)}
   .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.4}
   .leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
-  .leaflet-control-attribution{background:rgba(13,17,23,.75)!important;color:var(--muted)!important}
+  .leaflet-control-attribution{background:var(--glass)!important;color:var(--muted)!important}
   .leaflet-control-attribution a{color:var(--muted)!important}
-  .leaflet-bar a{background:var(--card2)!important;color:var(--txt)!important;border-color:var(--line)!important}
-  .leyenda{position:absolute;left:8px;top:8px;z-index:500;transition:opacity .15s;background:rgba(13,17,23,.85);border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-size:12px;color:var(--muted);display:flex;gap:10px}
+  .leaflet-bar a{background:var(--card)!important;color:var(--txt)!important;border-color:var(--line)!important}
+  .leyenda{position:absolute;left:8px;top:8px;z-index:500;transition:opacity .15s;background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-size:12px;color:var(--muted);display:flex;gap:10px}
   .leyenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
-  .pin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px system-ui;color:#0d1117;border:2px solid #0d1117;box-shadow:0 1px 5px rgba(0,0,0,.6)}
+  .pin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px system-ui;color:var(--pintxt);border:2px solid var(--pinb);box-shadow:0 1px 5px rgba(0,0,0,.45)}
   .pin.ent{background:var(--green)} .pin.cam{background:var(--blue)} .pin.prob{background:var(--red);color:#fff}
-  .pin.rev{box-shadow:0 0 0 3px var(--orange),0 1px 5px rgba(0,0,0,.6)}
+  .pin.rev{box-shadow:0 0 0 3px var(--orange),0 1px 5px rgba(0,0,0,.45)}
   .pin.sel{transform:scale(1.35)}
   .pop b{font-size:13.5px} .pop .mut{color:var(--muted);font-size:12px}
   .pop .acc{display:flex;gap:8px;margin-top:8px;align-items:center}
@@ -62,6 +78,8 @@
   main{padding:12px 14px 40px;max-width:760px;margin:0 auto}
   @media (min-width:980px){
     .wrap{display:grid;grid-template-columns:minmax(430px,520px) 1fr}
+    body.analisis .wrap{display:block}
+    body.analisis main{max-width:1100px;margin:0 auto}
     main{max-width:none;margin:0;height:calc(100vh - var(--hdr));overflow:auto}
     #mapBox{order:2;height:calc(100vh - var(--hdr));position:sticky;top:var(--hdr);border-bottom:none;border-left:1px solid var(--line)}
     body.sinmapa #mapBox{display:block}
@@ -73,7 +91,7 @@
   .clave{display:flex;gap:6px;margin-top:8px}
   .clave input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--txt);font:inherit}
   .drv{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:9px;overflow:hidden;cursor:pointer}
-  .drv:hover{border-color:#3a4456}
+  .drv:hover{border-color:var(--line2)}
   .drv-h{display:flex;align-items:center;gap:10px;padding:11px 12px 6px}
   .ava{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none;color:#fff}
   .drv-n{flex:1;min-width:0}
@@ -102,7 +120,7 @@
   .kpi{background:var(--card2);border-radius:10px;padding:6px 8px;text-align:center}
   .kpi b{display:block;font-size:19px} .kpi span{font-size:11.5px;color:var(--muted)}
   .tl{margin-top:10px;font-size:13px;color:var(--muted)} .tl b{color:var(--txt)}
-  .alerta{margin-top:10px;background:rgba(240,136,62,.12);border:1px solid rgba(240,136,62,.4);color:var(--orange);border-radius:10px;padding:7px 10px;font-size:13px}
+  .alerta{margin-top:10px;background:var(--warnbg);border:1px solid var(--warnline);color:var(--orange);border-radius:10px;padding:7px 10px;font-size:13px}
   .stop{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer}
   .stop.sel{border-color:var(--blue)}
   .stop .pin{flex:none;margin-top:1px}
@@ -121,6 +139,51 @@
   .t-blue{color:var(--blue)} .t-green{color:var(--green)} .t-red{color:var(--red)} .t-orange{color:var(--orange)} .t-muted{color:var(--muted)}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2000;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
+
+  /* ── Dirección completa + "más datos" ── */
+  .nota{font-size:13px;margin-top:5px;background:var(--card2);border-radius:8px;padding:5px 8px;white-space:pre-line}
+  .mas{margin-top:5px;font-size:12.5px;color:var(--muted)}
+  .mas summary{cursor:pointer;width:max-content;list-style:none} .mas summary::-webkit-details-marker{display:none}
+  .mas summary::before{content:'▸ '} .mas[open] summary::before{content:'▾ '}
+  .mas div{margin-top:3px}
+
+  /* ── Historial de un repartidor ── */
+  .hist{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .hist h3{margin:0 0 8px;font-size:14px}
+  .hist .linea{font-size:13px;margin-top:6px} .hist .linea b{font-weight:600}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+  .chip{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--card2);border:1px solid var(--line)}
+  .tabla{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:9px}
+  .tabla th{color:var(--muted);font-weight:500;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .tabla td{padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .tabla .n{text-align:right;font-variant-numeric:tabular-nums}
+  .tabla tr[data-dia], .tabla tr[data-sel]{cursor:pointer} .tabla tr[data-dia]:hover td, .tabla tr[data-sel]:hover td{background:var(--card2)}
+  .pct{font-weight:600} .pct.b{color:var(--green)} .pct.m{color:var(--orange)} .pct.r{color:var(--red)}
+
+  /* ── Análisis ── */
+  .rango{display:flex;gap:6px;margin:4px 0 12px}
+  .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+  .tile b{display:block;font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums} .tile span{color:var(--muted);font-size:12px}
+  .caja{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .caja h3{margin:0 0 4px;font-size:14px} .caja .sub{margin-bottom:8px}
+  .ley2{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .ley2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .graf{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:16px;border-bottom:1px solid var(--line2);overflow-x:auto}
+  .col{flex:1 0 22px;max-width:46px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;position:relative;cursor:default}
+  .col .tot{font-size:10.5px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;margin-bottom:2px}
+  .col .seg{display:block;margin-top:2px;min-height:2px} .col .seg:first-of-type{border-radius:4px 4px 0 0}
+  .col:hover .seg{filter:brightness(1.08)}
+  .ejes{display:flex;gap:4px;overflow:hidden} .ejes span{flex:1 0 22px;max-width:46px;font-size:10px;color:var(--muted);text-align:center;white-space:nowrap}
+  .tip{position:fixed;z-index:3000;pointer-events:none;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12.5px;box-shadow:0 4px 16px rgba(0,0,0,.18);display:none;line-height:1.45}
+  .tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+  .veo{margin:0;padding-left:18px;font-size:13.5px} .veo li{margin:5px 0}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .rank th[data-ord]{cursor:pointer;user-select:none} .rank th.on{color:var(--txt)}
+  .rank td:first-child{max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+  @media (max-width:560px){ .tiles{grid-template-columns:repeat(3,1fr)} .tile b{font-size:19px} }
+  @media (max-width:700px){ #btnAna .txt{display:none} }
+  @media (max-width:420px){ .upd{display:none} }
   @media (max-width:560px){
     h1{font-size:16px}
     .upd{font-size:11px}
@@ -136,6 +199,8 @@
   <div class="top">
     <h1>🏍️ Conductores Flex</h1>
     <span class="upd" id="upd"></span>
+    <button id="btnAna" title="Cómo viene cada repartidor (historial)">📊<span class="txt"> Análisis</span></button>
+    <button id="btnNoche" title="Modo noche / modo día">🌙</button>
     <button id="btnMapa" title="Mostrar / ocultar el mapa">🗺️</button>
     <button id="btnRef" title="Actualizar">🔄</button>
   </div>
@@ -146,7 +211,7 @@
     <div class="stat rev" data-f="rev"><b><i>⚠️</i><em id="nRev">–</em></b><span>Para revisar</span></div>
     <div class="stat" data-f=""><b><i>🏍️</i><em id="nCond">–</em></b><span>Conductores</span></div>
   </div>
-  <input class="search" id="q" type="search" placeholder="Buscar conductor, dirección, barrio, comprador o n° de envío…" autocomplete="off">
+  <input class="search" id="q" type="search" placeholder="Buscar repartidor, dirección o barrio…" autocomplete="off">
 </header>
 <div class="wrap">
   <section id="mapBox">
@@ -156,6 +221,7 @@
   <main id="app"><div class="msg">Cargando envíos…</div></main>
 </div>
 <div class="toast" id="toast"></div>
+<div class="tip" id="tip"></div>
 
 <script>
 /* ══════════════════════════════════════════════════════════════════
@@ -169,15 +235,26 @@ const CUENTAS = { '667099747': 'Mikra', '215796327': 'Chaya' };
 const DIAS_SNAPSHOT = 3;            // hoy + 2 días para atrás
 const LS_ALIAS = 'cf_alias';        // nombres que le ponés a cada conductor (en este dispositivo)
 const LS_MAPA = 'cf_mapa';          // celular: mapa oculto o visible
-// Clave del stock: la MISMA que guarda Envíos Flex (misma página rafa0600.github.io → se comparte).
-// Con ella el worker suma el nombre real (lo sube el script Choferes Flex) y lo que anotó ML de cada envío.
+// Clave del stock (dueño) o PIN de logística: los MISMOS que guarda Envíos Flex (misma página
+// rafa0600.github.io → se comparten). Con cualquiera de los dos el worker suma el nombre real
+// (lo sube el script Choferes Flex), lo que anotó ML de cada envío y el historial de cada repartidor.
 const LS_CLAVE = 'mikra_clave_stock';
-const claveStock = () => { try { return localStorage.getItem(LS_CLAVE) || ''; } catch { return ''; } };
+const LS_LOG = '_v2_clave_log';
+const LS_NOCHE = 'cf_noche';        // modo noche (por defecto: día)
+const LS_RANGO = 'cf_rango';        // análisis: últimos 7 / 14 / 30 días
+const lsRaw = k => { try { return (localStorage.getItem(k) || '').trim(); } catch { return ''; } };
+function credenciales(){
+  const h = {}, cs = lsRaw(LS_CLAVE), pl = lsRaw(LS_LOG);
+  if (cs) h['X-Clave-Stock'] = cs;
+  if (pl) h['X-Clave-Log'] = pl;
+  return h;
+}
 const HORA_LIMITE = 21;             // Flex: hasta las 21 hs (después afecta la reputación)
 const SIN_MOVER_MIN = 120;          // conductor con paquetes y sin entregar nada hace más de esto → aviso
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const SEMANA = ['dom','lun','mar','mié','jue','vie','sáb'];
-const COLOR = { ent: '#3fb950', cam: '#58a6ff', prob: '#f85149' };
+const COLOR = { ent: '--green', cam: '--blue', prob: '--red' };   // colores del modo día / noche
+const cssVar = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 
 /* Estados (mismos textos que la app principal) */
 const SUB = {
@@ -224,18 +301,31 @@ const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=$
 /* ══════════════════════════════════════════════════════════════════
    CARGA
 ══════════════════════════════════════════════════════════════════ */
-let ENVIOS = [], MEM = {}, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no', SIN_WORKER = false, ULT_SUBIDA = null;
+let ENVIOS = [], MEM = {}, NOMBRES = {}, REALES = {}, ML = {}, CLAVE = 'no', ROL = null, SIN_WORKER = false, ULT_SUBIDA = null;
 let DIA = HOY(), FILTRO = '', SEL = null, FOCO = null, CARGANDO = false, CARGADO = false, encuadrar = true;
+// Historial (30 días) que arma el worker: { desde, hasta, conductores:{clave:{d:{dia:[...]}, z:[[zona,n]]}}, reales, nombres }
+let HIST = null, HIST_T = 0, HIST_ERR = '';
+const ANALISIS = '@analisis';
 
 async function getConductores(forzar){
   if (forzar) { try { await fetch(`${CONDUCTORES_URL}/?action=refresh`, {signal:timeout(25000)}); } catch {} }
   try {
-    const cl = claveStock();
     const r = await fetch(`${CONDUCTORES_URL}/?action=get_conductores&days=${DIAS_SNAPSHOT + 1}`,
-      {signal:timeout(15000), headers: cl ? {'X-Clave-Stock': cl} : {}});
+      {signal:timeout(15000), headers: credenciales()});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   } catch (e) { console.warn('conductores:', e); return null; }
+}
+// El historial cambia despacio: se pide como mucho cada 10 minutos
+async function getHistorial(forzar){
+  if (CLAVE !== 'ok' || (!forzar && HIST && Date.now() - HIST_T < 10 * 60000)) return;
+  try {
+    const r = await fetch(`${CONDUCTORES_URL}/?action=historial&days=30`, {signal:timeout(25000), headers: credenciales()});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    HIST = await r.json(); HIST_T = Date.now(); HIST_ERR = '';
+    Object.assign(REALES, HIST.reales || {});
+    for (const [k, v] of Object.entries(HIST.nombres || {})) if (!NOMBRES[k]) NOMBRES[k] = v;
+  } catch (e) { console.warn('historial:', e); HIST_ERR = e.message; }
 }
 
 function armarEnvio(x){
@@ -243,13 +333,19 @@ function armarEnvio(x){
   const seller = String((o.seller && o.seller.id) || '');
   const items = (o.order_items || []).map(i => ({ q: i.quantity || 1, t: (i.item && i.item.title) || '' }));
   const lat = +a.latitude, lng = +a.longitude;
+  const nom = v => (v && typeof v === 'object' ? v.name : v) || '';
+  const barrio = nom(a.neighborhood), ciudad = nom(a.city), prov = nom(a.state);
   return {
     id: String(s.id), venta: String(o.id || ''), seller, cuenta: CUENTAS[seller] || '?',
     status: s.status, sub: s.substatus || '',
     lat: lat && lng ? lat : null, lng: lat && lng ? lng : null,
-    calle: a.address_line || [a.street_name, a.street_number].filter(Boolean).join(' ') || 'Sin dirección',
-    zona: [a.neighborhood && a.neighborhood.name, a.city && a.city.name].filter((v, i, arr) => v && arr.indexOf(v) === i).join(', '),
-    ref: String(a.comment || '').replace(/\s+/g, ' ').trim(),
+    calle: [a.street_name, a.street_number].filter(Boolean).join(' ') || a.address_line || 'Sin dirección',
+    zona: [barrio, ciudad].filter((v, i, arr) => v && arr.indexOf(v) === i).join(', '),
+    // dirección completa: barrio, localidad, provincia (si no es CABA) y código postal
+    zonaLarga: [barrio, ciudad, /capital federal|ciudad aut/i.test(prov) || prov === ciudad ? '' : prov]
+      .filter((v, i, arr) => v && arr.indexOf(v) === i).join(', ') + (a.zip_code ? ` · CP ${a.zip_code}` : ''),
+    // lo que escribió el comprador (piso, depto, entre calles, referencia), tal cual
+    ref: String(a.comment || '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(),
     comprador: (o.buyer && o.buyer.nickname) || '',
     items, uds: items.reduce((n, i) => n + i.q, 0),
     retirado: h.date_shipped, entregado: h.date_delivered, visita: h.date_first_visit, noEnt: h.date_not_delivered,
@@ -272,7 +368,10 @@ async function cargar(forzar){
       for (const [sid, c] of Object.entries(cond.conductores || {}))
         MEM[sid] = { d: String(c.driver_id), prev: c.prev_driver_id ? String(c.prev_driver_id) : null };
       NOMBRES = cond.nombres || {}; REALES = cond.reales || {}; ML = cond.ml || {}; CLAVE = cond.clave || 'no';
-      ULT_SUBIDA = cond.ultima_subida || null;
+      ROL = cond.rol || null; ULT_SUBIDA = cond.ultima_subida || null;
+      // PIN de logística viejo (lo cambiaron): se borra para no seguir probándolo en cada actualización
+      if (CLAVE === 'mal' && !lsRaw(LS_CLAVE) && lsRaw(LS_LOG)) { try { localStorage.removeItem(LS_LOG); } catch {} }
+      await getHistorial(forzar);
     }
     if (![0, 1, 2].map(diaMenos).includes(DIA)) DIA = HOY();
     CARGADO = true;
@@ -334,7 +433,9 @@ function analizar(e){
   if (m && m.prev && !CUENTAS[m.prev]) f.push(['i', `Antes lo tenía ${nombreDe(m.prev)}`]);
   const ml = ML[e.id];
   if (ml && ml.s && !/no va a afectar/i.test(ml.s)) f.push(['r', ml.s]);
-  return { est, f, rev: f.some(x => x[0] !== 'i') };
+  // "Para revisar" = lo que todavía hay que resolver. Lo ya entregado (aunque haya sido tarde) no:
+  // eso queda en el historial del repartidor.
+  return { est, f, rev: e.status !== 'delivered' && f.some(x => x[0] !== 'i') };
 }
 const ordenT = e => ms(e.entregado) || ms(e.noEnt) || ms(e.visita) || Infinity;
 
@@ -401,7 +502,6 @@ function avatar(k){
   const ini = CUENTAS[k] ? '🏪' : /^Conductor \d/.test(n) ? '🏍️' : n.split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   return `<div class="ava" style="background:${colorDe(k)}">${esc(ini)}</div>`;
 }
-const cuentasHTML = cs => cs.map(c => `<span class="cta ${esc(c)}">${esc(c)}</span>`).join('');
 const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
 
 function lineaTiempos(d){
@@ -425,12 +525,15 @@ function tarjetaHTML(d){
   const sub = d.k === '_sin'
     ? 'Se entregaron antes de que el servicio anotara el conductor' + (CLAVE === 'ok' ? ' y ML todavía no dio el nombre' : '')
     : lineaTiempos(d) + (d.quieto ? ` · <span class="q">⏸ ${duracion((Date.now() - d.quieto) / 60000)} sin entregar</span>` : '');
+  // cómo viene en los últimos 30 días (si hay historial)
+  const r = d.k !== '_sin' && !CUENTAS[d.k] ? resumenHist(d.k, 30) : null;
+  const hist = r && r.term >= 3 ? `<span class="pill" title="Últimos 30 días: ${r.ok} de ${r.term} a tiempo">📊 <span class="pct ${clasePct(r.pct)}">${r.pct}%</span> a tiempo</span>` : '';
   return `<div class="drv" data-sel="${esc(d.k)}">
     <div class="drv-h">${avatar(d.k)}
-      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${cuentasHTML(d.cuentas)}</div><div class="sub">${sub || '&nbsp;'}</div></div>
+      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}</div><div class="sub">${sub || '&nbsp;'}</div></div>
       <div class="chev">›</div>
     </div>
-    <div class="pills">${pillsHTML(d)}</div>
+    <div class="pills">${pillsHTML(d)}${hist}</div>
     ${barraHTML(d)}
   </div>`;
 }
@@ -454,14 +557,20 @@ function paqueteHTML(p, corto){
     e.visita && !(e.entregado && ms(e.entregado) - ms(e.visita) < 5 * 60000) ? '1ª visita ' + hora(e.visita) : '',
     e.entregado ? 'entregó ' + hora(e.entregado) : '',
   ].filter(Boolean).join(' · ');
+  // lo entregado tarde no es "para revisar" (ya está): se ve en naranja pero con 🕘
+  const icono = n => n === 'i' ? '↪' : p.a.rev ? '⚠️' : '🕘';
   return `<div class="pk">
-    <div><span class="st ${cls}">${esc(txt)}</span> · ${esc(e.comprador || 'comprador')}${cuentasHTML([e.cuenta])}
-      ${corto ? '' : ` · <span class="id" data-copy="${esc(e.id)}" title="Copiar n° de envío">#${esc(e.id)}</span>`}</div>
-    <div class="m">${esc(tiempos)}${e.uds ? ` · ${plural(e.uds, 'unidad', 'unidades')}` : ''}</div>
-    ${p.a.f.map(([n, t]) => `<div class="fl ${n}">${n === 'i' ? '↪' : '⚠️'} ${esc(t)}</div>`).join('')}
+    <div><span class="st ${cls}">${esc(txt)}</span>${e.uds > 1 ? ` · ${plural(e.uds, 'unidad', 'unidades')}` : ''}</div>
+    <div class="m">${esc(tiempos)}</div>
+    ${p.a.f.map(([n, t]) => `<div class="fl ${n}">${icono(n)} ${esc(t)}</div>`).join('')}
     ${ml && ml.ev && ml.ev.length ? `<div class="ev">📋 ${ml.ev.map(l => esc(evTexto(l))).join(' · ')}</div>` : ''}
     ${ml && ml.s && /no va a afectar/i.test(ml.s) ? `<div class="fl i">✓ ${esc(ml.s)}</div>` : ''}
-    ${corto ? '' : `<div class="it">${esc(e.items.map(i => `${i.q}× ${i.t}`).join(' · '))}</div>`}
+    ${corto ? '' : `<details class="mas"><summary>Más datos</summary>
+      <div>Comprador: ${esc(e.comprador || '—')}</div>
+      ${e.venta ? `<div>Venta: <span class="id" data-copy="${esc(e.venta)}" data-que="N° de venta" title="Copiar">${esc(e.venta)}</span></div>` : ''}
+      <div>Envío: <span class="id" data-copy="${esc(e.id)}" data-que="N° de envío" title="Copiar">${esc(e.id)}</span></div>
+      ${e.items.length ? `<div>Contenido: ${esc(e.items.map(i => `${i.q}× ${i.t}`).join(' · '))}</div>` : ''}
+    </details>`}
   </div>`;
 }
 function paradaHTML(s){
@@ -471,9 +580,9 @@ function paradaHTML(s){
     <div class="pin ${s.est}${s.rev ? ' rev' : ''}">${s.n}</div>
     <div class="sbody">
       <div class="addr">${esc(e0.calle)}</div>
-      <div class="zona">${esc(e0.zona || 'Sin zona')}${s.pk.length > 1 ? ` · <b>${s.pk.length} paquetes acá</b>` : ''}</div>
+      <div class="zona">${esc(e0.zonaLarga || 'Sin zona')}${s.pk.length > 1 ? ` · <b>${s.pk.length} paquetes acá</b>` : ''}</div>
+      ${ref ? `<div class="nota">📝 ${esc(ref)}</div>` : ''}
       ${s.pk.map(p => paqueteHTML(p, false)).join('')}
-      ${ref ? `<div class="ref">“${esc(ref)}”</div>` : ''}
       ${s.lat != null ? `<div class="acc"><a href="${mapsUrl(s.lat, s.lng)}" target="_blank" rel="noopener">📍 Abrir en Google Maps</a></div>` : ''}
     </div>
   </div>`;
@@ -491,7 +600,7 @@ function detalleHTML(d){
   return `<button class="back" data-back>← Todos los conductores</button>
   <div class="det">
     <div class="drv-h">${avatar(d.k)}
-      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${d.k !== '_sin' ? ` <button class="edit" data-alias="${esc(d.k)}" title="Ponerle otro nombre">✏️</button>` : ''}${cuentasHTML(d.cuentas)}</div>
+      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${d.k !== '_sin' ? ` <button class="edit" data-alias="${esc(d.k)}" title="Ponerle otro nombre">✏️</button>` : ''}</div>
       <div class="sub">${sub}</div></div>
     </div>
     <div class="kpis">
@@ -503,12 +612,102 @@ function detalleHTML(d){
     ${tl.length ? `<div class="tl">${tl.join(' → ')}${ritmo}</div>` : ''}
     ${d.quieto ? `<div class="alerta">⏸ Hace ${duracion((Date.now() - d.quieto) / 60000)} que no entrega nada y le ${d.activos === 1 ? 'queda 1 paquete sin visitar' : `quedan ${d.activos} paquetes sin visitar`}.</div>` : ''}
   </div>
-  <div class="sec">Recorrido · ${plural(d.paradas.length, 'parada')}${pend ? ` · ${pend} sin entregar` : ''}</div>
+  ${historialHTML(d.k)}
+  <div class="sec">Recorrido · ${esc(nombreDia(DIA))} · ${plural(d.paradas.length, 'parada')}${pend ? ` · ${pend} sin entregar` : ''}</div>
   ${d.paradas.map(paradaHTML).join('')}`;
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   HISTORIAL (lo arma el worker: un paquete cuenta el día que lo retiró)
+   fila por día: [paq, a tiempo, tarde, ausente, ausente tarde, no entregó, en curso, otro, retiro, 1ª entrega, última]
+══════════════════════════════════════════════════════════════════ */
+const H = { n: 0, ok: 1, tarde: 2, aus: 3, aus_t: 4, no: 5, curso: 6, otro: 7, ret: 8, pri: 9, ult: 10 };
+const clasePct = p => p == null ? '' : p >= 90 ? 'b' : p >= 75 ? 'm' : 'r';
+const minH = (a, b) => !a ? b : !b ? a : a < b ? a : b;
+const maxH = (a, b) => !a ? b : !b ? a : a > b ? a : b;
+// driver_id de una persona por su nombre real, solo si no hay dudas (un solo id con ese nombre)
+function idPorNombre(n){ const ids = Object.keys(REALES).filter(d => REALES[d] === n); return ids.length === 1 ? ids[0] : null; }
+// Las claves del historial que son la MISMA persona: su driver_id + "n:NOMBRE" (paquetes de antes del 15-12)
+function clavesHist(k){
+  const ks = [k];
+  if (k.startsWith('n:')) { const id = idPorNombre(k.slice(2)); if (id) ks.push(id); }
+  else if (REALES[k] && idPorNombre(REALES[k]) === k) ks.push('n:' + REALES[k]);
+  return ks;
+}
+const canonica = k => k.startsWith('n:') ? (idPorNombre(k.slice(2)) || k) : k;
+function filasHist(k){
+  const porDia = {};
+  if (!HIST) return [];
+  for (const kk of clavesHist(k)) for (const [dia, f] of Object.entries((HIST.conductores[kk] || {}).d || {})) {
+    const p = porDia[dia];
+    if (!p) { porDia[dia] = f.slice(); continue; }
+    for (let i = 0; i < 8; i++) p[i] += f[i];
+    p[8] = minH(p[8], f[8]); p[9] = minH(p[9], f[9]); p[10] = maxH(p[10], f[10]);
+  }
+  return Object.entries(porDia).sort((a, b) => a[0] < b[0] ? 1 : -1);   // más nuevo primero
+}
+function zonasHist(k){
+  const z = {};
+  for (const kk of clavesHist(k)) for (const [n, c] of (HIST && HIST.conductores[kk] || {}).z || []) z[n] = (z[n] || 0) + c;
+  return Object.entries(z).sort((a, b) => b[1] - a[1]).slice(0, 4);
+}
+// mediana de horarios "HH:MM" (la de abajo si son pares)
+const mediana = a => { a = a.filter(Boolean).sort(); return a.length ? a[Math.floor((a.length - 1) / 2)] : null; };
+function resumenHist(k, dias){
+  if (!HIST) return null;
+  const desde = diaMenos(dias - 1);
+  const filas = filasHist(k).filter(([d]) => d >= desde);
+  if (!filas.length) return null;
+  const t = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const [, f] of filas) for (let i = 0; i < 8; i++) t[i] += f[i];
+  const r = { k, filas, dias: filas.length, n: t[0], ok: t[1], tarde: t[2], aus: t[3], aus_t: t[4], no: t[5], curso: t[6], otro: t[7] };
+  r.term = r.n - r.curso - r.otro;          // los que ya tienen resultado
+  r.sinEnt = r.aus_t + r.no;                // no lo entregó (o pasó después de hora)
+  r.mal = r.tarde + r.sinEnt;
+  r.pct = r.term ? Math.round(r.ok * 100 / r.term) : null;
+  const col = i => filas.map(([, f]) => f[i]);
+  r.ret = mediana(col(H.ret)); r.pri = mediana(col(H.pri)); r.ult = mediana(col(H.ult));
+  r.priMin = col(H.pri).filter(Boolean).sort()[0] || null;
+  r.ultMax = col(H.ult).filter(Boolean).sort().pop() || null;
+  return r;
+}
+const hs = h => h ? h.replace(/^0/, '') : '–';
+function historialHTML(k){
+  if (k === '_sin' || CUENTAS[k] || CLAVE !== 'ok') return '';
+  const tit = '<h3>📊 Cómo viene · últimos 30 días</h3>';
+  if (!HIST) return `<div class="hist">${tit}<div class="sub">${HIST_ERR ? `No pude traer el historial (${esc(HIST_ERR)}). Tocá 🔄.` : 'Cargando historial…'}</div></div>`;
+  const r = resumenHist(k, 30);
+  if (!r) return `<div class="hist">${tit}<div class="sub">Todavía no hay historial de este repartidor.</div></div>`;
+  const cargados = [0, 1, 2].map(diaMenos);
+  const filas = r.filas.map(([dia, f]) => {
+    const term = f[H.n] - f[H.curso] - f[H.otro], mal = f[H.tarde] + f[H.aus_t] + f[H.no];
+    const p = term ? Math.round(f[H.ok] * 100 / term) : null;
+    return `<tr${cargados.includes(dia) ? ` data-dia="${dia}" title="Ver su recorrido de ese día"` : ''}>
+      <td>${esc(nombreDia(dia))}</td><td class="n">${f[H.n]}</td>
+      <td class="n">${p == null ? '<span class="t-muted">en curso</span>' : `<span class="pct ${clasePct(p)}">${p}%</span>`}</td>
+      <td class="n">${mal || ''}</td><td class="n">${f[H.aus] || ''}</td>
+      <td>${f[H.pri] ? `${hs(f[H.pri])} a ${hs(f[H.ult])}` : '–'}</td></tr>`;
+  }).join('');
+  const zonas = zonasHist(k);
+  return `<div class="hist">${tit}
+    <div class="kpis">
+      <div class="kpi"><b>${r.dias}</b><span>días</span></div>
+      <div class="kpi"><b>${r.n}</b><span>paquetes</span></div>
+      <div class="kpi"><b class="pct ${clasePct(r.pct)}">${r.pct == null ? '–' : r.pct + '%'}</b><span>a tiempo</span></div>
+      <div class="kpi"><b class="${r.mal ? 't-red' : ''}">${r.mal}</b><span>mal</span></div>
+    </div>
+    <div class="linea">✅ <b>${r.ok}</b> a tiempo · 🕘 <b>${r.tarde}</b> tarde · 🚪 <b>${r.aus}</b> comprador ausente · ⛔ <b>${r.sinEnt}</b> sin entregar${r.curso ? ` · 🚚 ${r.curso} en curso` : ''}</div>
+    <div class="linea">🕐 Retira <b>~${hs(r.ret)}</b> · empieza a entregar <b>~${hs(r.pri)}</b>${r.priMin && r.priMin !== r.pri ? ` (nunca antes de las ${hs(r.priMin)})` : ''} · termina <b>~${hs(r.ult)}</b>${r.ultMax && r.ultMax !== r.ult ? ` (la más tarde ${hs(r.ultMax)})` : ''}</div>
+    ${zonas.length ? `<div class="chips">${zonas.map(([z, n]) => `<span class="chip">📍 ${esc(z)} · ${n}</span>`).join('')}</div>` : ''}
+    <div class="scroll"><table class="tabla"><thead><tr><th>Día</th><th class="n">Paq.</th><th class="n">A tiempo</th><th class="n">Mal</th><th class="n">Ausente</th><th>Entregó de</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="sub" style="margin-top:7px">A tiempo = entregado antes de las 21 del día que lo retiró (o del día que prometió ML). Mal = tarde o sin entregar. Ausente = pasó a tiempo y el comprador no estaba.</div>
+  </div>`;
+}
+
 function notaHTML(){
   if (SIN_WORKER) return `<div class="note err">⚠️ No pude leer los conductores (el servicio <b>mikra-flex-conductores</b> no responde). Muestro los envíos igual, sin conductor.</div>`;
   if (CLAVE === 'ok') {
+    if (ROL !== 'dueño') return '';   // el aviso del script de la compu es para el dueño
     // Los nombres reales los sube el script Choferes Flex desde Ventas (ML no los da por API): avisar si se cortó
     const horas = ULT_SUBIDA ? (Date.now() - ms(ULT_SUBIDA)) / 3600000 : Infinity;
     if (horas < 3) return '';
@@ -517,15 +716,130 @@ function notaHTML(){
       ML no los da por la API: los lee el script <b>Choferes Flex</b> (versión 1.5) de la página de cada venta, con la pestaña <b>Ventas</b> abierta en la compu.
       Última vez que subió: <b>${cuando}</b>. Mientras tanto se ve el usuario de ML del conductor.</div>`;
   }
-  if (CLAVE === 'error') return `<div class="note">ℹ️ No pude verificar la clave del stock ahora: muestro los conductores sin el nombre real. Tocá 🔄 para reintentar.</div>`;
-  return `<div class="note">🔒 ${CLAVE === 'mal' ? '<b class="err">La clave guardada no sirve.</b> ' : ''}Con la <b>clave del stock</b> vas a ver el
-    nombre real de cada conductor y lo que anotó ML de cada paquete (ausente, reprogramado, reputación).
-    <form class="clave" id="fClave"><input type="password" id="iClave" placeholder="Clave del stock" autocomplete="current-password"><button>Ver nombres</button></form></div>`;
+  if (CLAVE === 'error') return `<div class="note">ℹ️ No pude verificar la clave ahora: muestro los repartidores sin el nombre real. Tocá 🔄 para reintentar.</div>`;
+  return `<div class="note">🔒 ${CLAVE === 'mal' ? '<b class="err">La clave guardada no sirve.</b> ' : ''}Con el <b>PIN de logística</b> (o la clave del stock) vas a ver
+    el nombre de cada repartidor, cómo viene día por día (a tiempo, tarde, ausentes, horario) y lo que anotó ML de cada paquete.
+    <form class="clave" id="fClave"><input type="password" id="iClave" placeholder="PIN de logística o clave del stock" autocomplete="current-password"><button id="bClave">Entrar</button></form>
+    <div class="err" id="claveErr" style="margin-top:5px"></div></div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ANÁLISIS: todos los repartidores juntos (para el encargado de logística)
+══════════════════════════════════════════════════════════════════ */
+let ORD = { c: 'n', dir: -1 }, VER_TODOS = false, DIAS_GRAF = [];
+const RANGOS = [7, 14, 30];
+function rango(){ const r = lsGet(LS_RANGO, 14); return RANGOS.includes(r) ? r : 14; }
+function filasAnalisis(R){
+  const canon = new Set(Object.keys(HIST.conductores).filter(k => !CUENTAS[k]).map(canonica));
+  return [...canon].map(k => resumenHist(k, R)).filter(r => r && r.n);
+}
+function analisisHTML(){
+  let html = `<button class="back" data-back>← Volver</button>
+    <h2 style="margin:2px 0 4px;font-size:18px">📊 Cómo vienen los repartidores</h2>`;
+  if (CLAVE !== 'ok') return html + notaHTML();
+  if (!HIST) return html + `<div class="msg">${HIST_ERR ? `No pude traer el historial (${esc(HIST_ERR)}). Tocá 🔄.` : 'Cargando historial…'}</div>`;
+  const R = rango(), desde = diaMenos(R - 1);
+  html += `<div class="rango">${RANGOS.map(n => `<button class="dia${n === R ? ' on' : ''}" data-rango="${n}">Últimos ${n} días</button>`).join('')}</div>`;
+
+  const rows = filasAnalisis(R);
+  // por día, todos juntos
+  const dias = {};
+  for (const r of rows) for (const [dia, f] of r.filas) {
+    const x = dias[dia] ||= { dia, n: 0, ok: 0, aus: 0, mal: 0, curso: 0, otro: 0 };
+    x.n += f[H.n]; x.ok += f[H.ok]; x.aus += f[H.aus]; x.mal += f[H.tarde] + f[H.aus_t] + f[H.no]; x.curso += f[H.curso]; x.otro += f[H.otro];
+  }
+  DIAS_GRAF = Object.values(dias).sort((a, b) => a.dia < b.dia ? -1 : 1);
+  for (const x of DIAS_GRAF) { x.term = x.n - x.curso - x.otro; x.pct = x.term ? Math.round(x.ok * 100 / x.term) : null; }
+  const T = rows.reduce((t, r) => { for (const c of ['n', 'ok', 'tarde', 'aus', 'sinEnt', 'term', 'mal']) t[c] += r[c]; return t; },
+    { n: 0, ok: 0, tarde: 0, aus: 0, sinEnt: 0, term: 0, mal: 0 });
+  const pct = T.term ? Math.round(T.ok * 100 / T.term) : null;
+  if (!rows.length) return html + `<div class="msg">No hay paquetes con repartidor en los últimos ${R} días.</div>`;
+
+  html += `<div class="tiles">
+    <div class="tile"><b>${T.n}</b><span>📦 paquetes</span></div>
+    <div class="tile"><b class="pct ${clasePct(pct)}">${pct ?? '–'}%</b><span>✅ a tiempo</span></div>
+    <div class="tile"><b>${T.mal}</b><span>❌ tarde o sin entregar</span></div>
+    <div class="tile"><b>${T.aus}</b><span>🚪 comprador ausente</span></div>
+    <div class="tile"><b>${rows.length}</b><span>🏍️ repartidores</span></div>
+  </div>`;
+
+  // gráfico día por día (barras apiladas: a tiempo / ausente / mal / en curso)
+  const max = Math.max(...DIAS_GRAF.map(x => x.n), 1), ALTO = 128;
+  const seg = (v, cls) => v ? `<i class="seg" style="height:${Math.max(2, v / max * ALTO)}px;background:var(${cls})"></i>` : '';
+  html += `<div class="caja"><h3>Día por día</h3><div class="sub">Paquetes según el día que los retiraron. Tocá una barra para ver el detalle.</div>
+    <div class="ley2"><span><i style="background:var(--s-ok)"></i>✅ A tiempo</span><span><i style="background:var(--s-aus)"></i>🚪 Ausente</span><span><i style="background:var(--s-mal)"></i>❌ Tarde o sin entregar</span><span><i style="background:var(--s-curso)"></i>🚚 En curso</span></div>
+    <div class="scroll"><div class="graf" id="graf">${DIAS_GRAF.map((x, i) => `<div class="col" data-i="${i}"><div class="tot">${x.n}</div>${seg(x.curso + x.otro, '--s-curso')}${seg(x.mal, '--s-mal')}${seg(x.aus, '--s-aus')}${seg(x.ok, '--s-ok')}</div>`).join('')}</div>
+    <div class="ejes">${DIAS_GRAF.map(x => `<span>${esc(diaCorto(x.dia))}</span>`).join('')}</div></div>
+    <details class="mas"><summary>Ver como tabla</summary><div class="scroll"><table class="tabla"><thead><tr><th>Día</th><th class="n">Paq.</th><th class="n">A tiempo</th><th class="n">Ausente</th><th class="n">Mal</th><th class="n">En curso</th></tr></thead><tbody>
+      ${DIAS_GRAF.slice().reverse().map(x => `<tr><td>${esc(nombreDia(x.dia))}</td><td class="n">${x.n}</td><td class="n">${x.ok}${x.pct != null ? ` <span class="pct ${clasePct(x.pct)}">(${x.pct}%)</span>` : ''}</td><td class="n">${x.aus}</td><td class="n">${x.mal}</td><td class="n">${x.curso + x.otro}</td></tr>`).join('')}
+    </tbody></table></div></details></div>`;
+
+  html += `<div class="caja"><h3>🔎 Lo que veo</h3><ul class="veo">${loQueVeo(rows, T, pct, R).map(l => `<li>${l}</li>`).join('')}</ul></div>`;
+
+  // ranking
+  const cols = [['nombre', 'Repartidor'], ['dias', 'Días'], ['n', 'Paq.'], ['pct', 'A tiempo'], ['tarde', 'Tarde'], ['sinEnt', 'Sin entregar'], ['aus', 'Ausente'], ['ret', 'Retira'], ['pri', 'Entrega de'], ['ult', 'hasta'], ['zona', 'Zona']];
+  const val = (r, c) => c === 'nombre' ? nombreDe(r.k).toLowerCase() : c === 'zona' ? ((zonasHist(r.k)[0] || [''])[0]).toLowerCase() : r[c] ?? (ORD.dir > 0 ? '~' : '');
+  const lista = rows.slice().sort((a, b) => { const x = val(a, ORD.c), y = val(b, ORD.c); return (x < y ? -1 : x > y ? 1 : 0) * ORD.dir || b.n - a.n; });
+  const MIN = 3, visibles = VER_TODOS ? lista : lista.filter(r => r.n >= MIN);
+  html += `<div class="caja"><h3>🏍️ Repartidor por repartidor</h3><div class="sub">Tocá un título para ordenar · tocá un repartidor para ver su ficha.</div>
+    <div class="scroll"><table class="tabla rank"><thead><tr>${cols.map(([c, t]) => `<th data-ord="${c}" class="${['nombre', 'zona', 'ret', 'pri', 'ult'].includes(c) ? '' : 'n'}${ORD.c === c ? ' on' : ''}">${t}${ORD.c === c ? (ORD.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
+    ${visibles.map(r => `<tr data-sel="${esc(r.k)}"><td title="${esc(nombreDe(r.k))}">${esc(nombreDe(r.k))}</td><td class="n">${r.dias}</td><td class="n">${r.n}</td>
+      <td class="n">${r.pct == null ? '–' : `<span class="pct ${clasePct(r.pct)}">${r.pct}%</span>`}</td><td class="n">${r.tarde || ''}</td><td class="n">${r.sinEnt || ''}</td><td class="n">${r.aus || ''}</td>
+      <td>${hs(r.ret)}</td><td>${hs(r.pri)}</td><td>${hs(r.ult)}</td><td>${esc((zonasHist(r.k)[0] || ['–'])[0])}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${lista.length > visibles.length || VER_TODOS ? `<button data-todos style="margin-top:8px">${VER_TODOS ? `Ver solo los de ${MIN} paquetes o más` : `Ver todos (${lista.length}; hay ${lista.length - visibles.length} con 1 o 2 paquetes)`}</button>` : ''}
+    <div class="sub" style="margin-top:8px">Horarios = lo de un día típico (la mitad de los días empieza antes y la mitad después). Desde el 15/12 se sabe el repartidor de todos los paquetes; antes, solo de los que leyó el script de Ventas.</div></div>`;
+  return html;
+}
+// Conclusiones automáticas para el encargado de logística
+function loQueVeo(rows, T, pct, R){
+  const L = [], nom = r => `<b>${esc(nombreDe(r.k))}</b>`;
+  const ok = rows.filter(r => r.term >= 5);
+  L.push(`En los últimos ${R} días se entregó a tiempo el <b>${pct}%</b> (${T.ok} de ${T.term} paquetes con resultado).`);
+  const peor = DIAS_GRAF.filter(x => x.term >= 10 && x.pct != null).sort((a, b) => a.pct - b.pct)[0];
+  if (peor && peor.pct < pct - 5) L.push(`El peor día fue el <b>${esc(nombreDia(peor.dia))}</b>: ${peor.pct}% a tiempo (${peor.mal} de ${peor.n} tarde o sin entregar).`);
+  const malos = ok.filter(r => r.mal >= 3 && r.pct < pct).sort((a, b) => a.pct - b.pct || b.mal - a.mal).slice(0, 3);
+  if (malos.length) L.push(`Los que más fallan: ${malos.map(r => `${nom(r)} (${r.mal} de ${r.term} mal, ${r.pct}% a tiempo)`).join(', ')}.`);
+  const ausProm = T.term ? T.aus / T.term : 0;
+  const aus = ok.filter(r => r.aus >= 3 && r.aus / r.term >= Math.max(2 * ausProm, .12)).sort((a, b) => b.aus / b.term - a.aus / a.term).slice(0, 3);
+  if (aus.length) L.push(`Marcan "comprador ausente" mucho más que el resto (promedio ${Math.round(ausProm * 100)}%): ${aus.map(r => `${nom(r)} ${r.aus} de ${r.term} (${Math.round(r.aus * 100 / r.term)}%)`).join(', ')}. Vale la pena chequear si de verdad pasaron.`);
+  const buenos = rows.filter(r => r.term >= 8 && r.pct >= 97).sort((a, b) => b.term - a.term).slice(0, 4);
+  if (buenos.length) L.push(`Los más cumplidores: ${buenos.map(r => `${nom(r)} (${r.pct}% de ${r.term})`).join(', ')}.`);
+  const conH = rows.filter(r => r.dias >= 2 && r.pri && r.ult);
+  if (conH.length >= 3) {
+    const tem = conH.slice().sort((a, b) => a.pri < b.pri ? -1 : 1)[0], tar = conH.slice().sort((a, b) => a.ult > b.ult ? -1 : 1)[0];
+    L.push(`Empieza a entregar más temprano ${nom(tem)} (~${hs(tem.pri)}); termina más tarde ${nom(tar)} (~${hs(tar.ult)}).`);
+    const justos = conH.filter(r => r.ult >= '20:30').sort((a, b) => a.ult > b.ult ? -1 : 1);
+    if (justos.length) L.push(`Suelen terminar pegados a las 21 (un día típico, después de las 20:30): ${justos.slice(0, 6).map(r => `${nom(r)} ~${hs(r.ult)}`).join(', ')}${justos.length > 6 ? ` y ${justos.length - 6} más` : ''}. Son los que más riesgo tienen de llegar tarde: conviene darles menos paquetes o zonas más cerca.`);
+  }
+  return L;
+}
+function tipGraf(ev){
+  const tip = document.getElementById('tip'), col = ev.target.closest && ev.target.closest('.col');
+  if (!col) { tip.style.display = 'none'; return; }
+  const x = DIAS_GRAF[+col.dataset.i]; if (!x) return;
+  tip.innerHTML = `<b>${esc(nombreDia(x.dia))}</b> · ${x.n} paquetes<br>
+    <i style="background:var(--s-ok)"></i>✅ A tiempo ${x.ok}${x.pct != null ? ` (${x.pct}%)` : ''}<br>
+    <i style="background:var(--s-aus)"></i>🚪 Ausente ${x.aus}<br>
+    <i style="background:var(--s-mal)"></i>❌ Tarde o sin entregar ${x.mal}${x.curso + x.otro ? `<br><i style="background:var(--s-curso)"></i>🚚 En curso / otro ${x.curso + x.otro}` : ''}`;
+  tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, ev.clientX - w / 2)) + 'px';
+  tip.style.top = Math.max(8, ev.clientY - h - 14) + 'px';
 }
 
 let VISTA = { conds: [], paradas: [] };
 function render(){
   if (!CARGADO) return;
+  const ana = SEL === ANALISIS;
+  document.body.classList.toggle('analisis', ana);
+  document.getElementById('btnAna').classList.toggle('on', ana);
+  if (ana) {
+    document.getElementById('tip').style.display = 'none';
+    document.getElementById('app').innerHTML = analisisHTML();
+    medirHeader();
+    return;
+  }
   const q = document.getElementById('q').value.trim().toLowerCase();
   const porNombre = {};
   for (const [d, n] of Object.entries(REALES)) porNombre[n] = d;
@@ -616,7 +930,7 @@ function dibujarMapa(paradas, conductor){
         zIndexOffset: s.est === 'prob' ? 600 : s.est === 'cam' ? 300 : 0,
       });
     } else {
-      m = L.circleMarker([s.lat, s.lng], { radius: 7, weight: s.rev ? 3 : 1.5, color: s.rev ? '#f0883e' : '#0d1117', fillColor: COLOR[s.est], fillOpacity: .95 });
+      m = L.circleMarker([s.lat, s.lng], { radius: 7, weight: s.rev ? 3 : 1.5, color: s.rev ? cssVar('--orange') : cssVar('--pinb'), fillColor: cssVar(COLOR[s.est]), fillOpacity: .95 });
       m.bindTooltip(esc(nombreDe(s.k)), { direction: 'top', offset: [0, -6] });
     }
     m.bindPopup(() => popupHTML(s, !conductor), { maxWidth: 290 });
@@ -626,7 +940,7 @@ function dibujarMapa(paradas, conductor){
   if (conductor) {
     // recorrido: las paradas ya entregadas/visitadas, en el orden en que pasó
     const ruta = paradas.filter(s => s.lat != null && isFinite(s.t)).map(s => [s.lat, s.lng]);
-    if (ruta.length > 1) L.polyline(ruta, { color: '#3fb950', weight: 3, opacity: .7, dashArray: '6 7' }).addTo(CAPA);
+    if (ruta.length > 1) L.polyline(ruta, { color: cssVar('--green'), weight: 3, opacity: .7, dashArray: '6 7' }).addTo(CAPA);
   }
   if (encuadrar && pts.length) {
     MAP.fitBounds(pts, { padding: [36, 36], maxZoom: 15 });
@@ -674,6 +988,7 @@ window.addEventListener('popstate', ev => {
 });
 
 document.getElementById('app').addEventListener('click', ev => {
+  document.getElementById('tip').style.display = 'none';
   const al = ev.target.closest('[data-alias]');
   if (al) {
     ev.stopPropagation();
@@ -684,21 +999,44 @@ document.getElementById('app').addEventListener('click', ev => {
     lsSet(LS_ALIAS, alias); render(); return;
   }
   const cp = ev.target.closest('[data-copy]');
-  if (cp) { ev.stopPropagation(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast('N° de envío copiado'), () => {}); return; }
+  if (cp) { ev.stopPropagation(); navigator.clipboard?.writeText(cp.dataset.copy).then(() => toast((cp.dataset.que || 'N°') + ' copiado'), () => {}); return; }
   if (ev.target.closest('a')) return;
+  if (ev.target.closest('details')) return;   // "Más datos" se abre sin mover el mapa
   if (ev.target.closest('[data-back]')) { volver(); return; }
+  const rg = ev.target.closest('[data-rango]');
+  if (rg) { lsSet(LS_RANGO, +rg.dataset.rango); render(); return; }
+  const or = ev.target.closest('[data-ord]');
+  if (or) { const c = or.dataset.ord; ORD = { c, dir: ORD.c === c ? -ORD.dir : (['nombre', 'pri', 'ret', 'zona'].includes(c) ? 1 : -1) }; render(); return; }
+  if (ev.target.closest('[data-todos]')) { VER_TODOS = !VER_TODOS; render(); return; }
+  const gr = ev.target.closest('.graf');
+  if (gr) { tipGraf(ev); return; }
+  const dd = ev.target.closest('[data-dia]');
+  if (dd) { DIA = dd.dataset.dia; FOCO = null; encuadrar = true; render(); (innerWidth < 980 ? window : document.getElementById('app')).scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const sel = ev.target.closest('[data-sel]');
   if (sel) { elegir(sel.dataset.sel); return; }
   const st = ev.target.closest('[data-stop]');
   if (st) enfocar(st.dataset.stop);
 });
-document.getElementById('app').addEventListener('submit', ev => {
+document.getElementById('app').addEventListener('mousemove', ev => { if (ev.target.closest('.graf')) tipGraf(ev); else document.getElementById('tip').style.display = 'none'; });
+document.getElementById('app').addEventListener('mouseleave', () => { document.getElementById('tip').style.display = 'none'; });
+addEventListener('scroll', () => { document.getElementById('tip').style.display = 'none'; }, true);
+// PIN de logística o clave del stock: el worker dice cuál es y se guarda donde la busca Envíos Flex
+document.getElementById('app').addEventListener('submit', async ev => {
   if (ev.target.id !== 'fClave') return;
   ev.preventDefault();
-  const v = document.getElementById('iClave').value.trim();
+  const v = document.getElementById('iClave').value.trim(), b = document.getElementById('bClave'), err = document.getElementById('claveErr');
   if (!v) return;
-  try { localStorage.setItem(LS_CLAVE, v); } catch {}
-  toast('Verificando clave…'); cargar();
+  b.disabled = true; b.textContent = 'Probando…'; err.textContent = '';
+  try {
+    const r = await fetch(`${CONDUCTORES_URL}/?action=get_conductores&days=1`, {signal:timeout(20000), headers: {'X-Clave-Stock': v, 'X-Clave-Log': v}});
+    const j = await r.json();
+    if (j.clave === 'ok') {
+      try { localStorage.setItem(j.rol === 'log' ? LS_LOG : LS_CLAVE, v); } catch {}
+      toast('🔓 Listo'); HIST = null; cargar(); return;
+    }
+    err.textContent = j.clave === 'mal' ? '❌ No es el PIN de logística ni la clave del stock' : '⚠️ No se pudo verificar ahora, probá de nuevo';
+  } catch (e) { err.textContent = '⚠️ No se pudo verificar: ' + e.message; }
+  b.disabled = false; b.textContent = 'Entrar';
 });
 document.getElementById('dias').addEventListener('click', ev => {
   const b = ev.target.closest('[data-dia]'); if (!b || b.dataset.dia === DIA) return;
@@ -709,13 +1047,24 @@ document.querySelectorAll('.stat').forEach(s => s.addEventListener('click', () =
 }));
 let tq; document.getElementById('q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => { encuadrar = true; render(); }, 200); });
 document.getElementById('btnRef').addEventListener('click', () => cargar(true));
-document.getElementById('btnMapa').addEventListener('click', () => mostrarMapa(document.body.classList.contains('sinmapa')));
+document.getElementById('btnMapa').addEventListener('click', () => { if (SEL === ANALISIS) volver(); mostrarMapa(document.body.classList.contains('sinmapa')); });
+document.getElementById('btnAna').addEventListener('click', () => { if (SEL === ANALISIS) volver(); else elegir(ANALISIS); });
+document.getElementById('btnNoche').addEventListener('click', () => ponerNoche(!document.body.classList.contains('noche')));
+function ponerNoche(si){
+  document.body.classList.toggle('noche', si);
+  lsSet(LS_NOCHE, si);
+  document.getElementById('btnNoche').textContent = si ? '☀️' : '🌙';
+  document.getElementById('btnNoche').title = si ? 'Pasar a modo día' : 'Pasar a modo noche';
+  document.querySelector('meta[name=theme-color]').content = si ? '#0d1117' : '#ffffff';
+  if (CARGADO) render();   // los puntos del mapa toman los colores del modo
+}
 function medirHeader(){ document.documentElement.style.setProperty('--hdr', document.getElementById('hdr').offsetHeight + 'px'); if (MAP) MAP.invalidateSize(); }
 addEventListener('resize', medirHeader);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cargar(); });
 setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 5 * 60 * 1000);
 
 if (lsGet(LS_MAPA, true) === false) document.body.classList.add('sinmapa');
+ponerNoche(lsGet(LS_NOCHE, false) === true);
 // si recargás estando en un conductor, el navegador recuerda cuál era: volver a abrirlo
 SEL = (history.state && history.state.sel) || null;
 medirHeader();
