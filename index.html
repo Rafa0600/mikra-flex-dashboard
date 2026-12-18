@@ -2786,7 +2786,12 @@ function verTimeline(sid){
   if(!sh&&rec&&!_historiaCaso(rec)) html+='<div class="info" style="margin-bottom:12px">Sin datos de envío en el snapshot (caso manual o viejo).</div>';
   html += evs.length ? evs.map(ev=>{ const pre=(_ct && ev.ts && ev.ts<_ct); const dot=pre?'c-gray':ev.dot; return `<div class="utl-item" style="${pre?'opacity:.6':''}"><div class="utl-dot ${dot}"></div><div class="utl-b"><div class="utl-label"${pre?' style="color:var(--ink-3);font-weight:600"':''}>${esc(ev.label)}${pre?' <span style="font-size:10px;color:var(--ink-3)">· envío original</span>':''}</div><div class="utl-dt t-muted">${ev.dtStr}</div></div></div>`; }).join('') : '<div class="empty">Sin historial disponible.</div>';
   if(ROL==='owner' && rec && !esActivo(rec)){
-    html+=`<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><button class="abtn ab-grey" style="width:100%;text-align:center" onclick="closeSheet('timeline');reabrir('${esc(sid)}')">↩️ Reabrir caso</button></div>`;
+    // Descontado y cerrado (p.ej. solo a los 15 días) que NUNCA volvió: si ahora llegó → pasa a REEMBOLSAR
+    const volvioDescontado=(rec.estado==='cerrado'||rec.estado==='archivado')&&rec.fechaDescontado&&!rec.fechaRecibido&&!rec.fechaEntregado;
+    html+=`<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">`
+      +(volvioDescontado?`<button class="abtn ab-green" style="width:100%;text-align:center" onclick="closeSheet('timeline');accion('${esc(sid)}','recibido','Volvió a Mikra · a reembolsar')">📥 Llegó a Mikra → 💵 reembolsar</button>`
+        +`<div style="font-size:12px;color:var(--ink-3);text-align:center;margin-top:-2px">Se había descontado: pasa a A resolver como REEMBOLSAR</div>`:'')
+      +`<button class="abtn ab-grey" style="width:100%;text-align:center" onclick="closeSheet('timeline');reabrir('${esc(sid)}')">↩️ Reabrir caso</button></div>`;
   }
   document.getElementById('tlScroll').innerHTML=html;
   openSheet('timeline');
