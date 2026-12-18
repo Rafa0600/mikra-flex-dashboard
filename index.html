@@ -514,6 +514,13 @@
     <div style="display:flex;gap:8px;padding:10px 12px"><button class="abtn ab-blue" style="flex:1;text-align:center" onclick="compartirEtiqueta()">📤 Compartir / guardar</button></div>
   </div>
 </div>
+<div class="ov modal" id="resOv" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="tl-card" style="max-width:440px">
+    <div class="tl-top"><div><div class="tl-title">📊 Resumen de hoy</div><div class="tl-sub">Para mandarle a la logística</div></div><span class="x" onclick="document.getElementById('resOv').classList.remove('on')">✕</span></div>
+    <div class="tl-scroll" style="background:#0f1420;padding:0"><img id="resImg" alt="Resumen del día" style="width:100%;display:block"></div>
+    <div style="display:flex;gap:8px;padding:10px 12px"><button class="abtn ab-green" style="flex:1;text-align:center" onclick="compartirResumenDia()">📤 Compartir / guardar</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <div class="map-modal" id="mapModal">
@@ -2455,6 +2462,109 @@ async function compartirReembolsados(){
   if(!blob){ toast('No se pudo armar la imagen'); return; }
   const hoy=_ahoraAR(); await _compartirImagen(blob,`reembolsados-${hoy.getDate()}-${hoy.getMonth()+1}.png`);
 }
+// ── RESUMEN DEL DÍA: reemplaza "Recibido hoy" + "Reembolsado hoy" (repetían los mismos paquetes) ──
+// 💵 lo que se reembolsa (cerrado hoy, o volvió hoy y falta cerrar) · 📦 lo que volvió y nunca se descontó (no hay reembolso)
+// 💸 lo descontado hoy · ⏳ lo que sigue descontado y todavía no volvió (si vuelve, se reembolsa) → imagen para la logística.
+function _itemRes(r){ return { id:String(r.id||''), zona:r.zona||r.comprador||'—', valor:Math.abs(Number(r.valor)||0),
+  tipo:r.tipo==='cambio'?'Cambio':r.tipo==='driver_devolver'?'Cancelado':r.tipo==='entrega'?'Entrega':'Demorado', chofer:r.tipo==='driver_devolver'?_choferCaso(r):'' }; }
+function _resumenDia(){
+  const hoy=new Date(), esHoy=s=>{ const d=s?_parseFechaFlexible(s):null; return !!(d&&esMismoDia(d,hoy)); };
+  const reemb=[], sin=[], pend=[]; let descN=0, descTot=0;
+  _reclamosMap.forEach(r=>{
+    if(!r) return;
+    if(r.fechaDescontado&&esHoy(r.fechaDescontado)){ descN++; descTot+=Math.abs(Number(r.valor)||0); }
+    // reembolsado hoy: misma regla que _reembolsadosHoy (cerrado hoy, se había descontado y volvió; no los cerrados solos a los 15 días)
+    if(r.estado==='cerrado'&&r.fechaDescontado&&(r.fechaRecibido||r.fechaEntregado)&&r.motivoCierre!=='auto15'&&esHoy(r.fechaCerrado)){ reemb.push(Object.assign(_itemRes(r),{pend:false})); return; }
+    // volvió hoy, estaba descontado y todavía no tocaste "Reembolsé y cerrar"
+    if(_needRefund(r)&&(esHoy(r.fechaRecibido)||esHoy(r.fechaEntregado))){ reemb.push(Object.assign(_itemRes(r),{pend:true})); return; }
+    // volvió hoy y nunca se descontó → no hay nada que devolver
+    if(!r.fechaDescontado&&esHoy(r.fechaRecibido)){ sin.push(_itemRes(r)); return; }
+    // sigue descontado y no volvió (descontado o ya en la logística): si vuelve, se reembolsa
+    if(r.fechaDescontado&&!r.fechaRecibido&&!r.fechaEntregado&&esActivo(r)){
+      const d=_parseFechaFlexible(r.fechaDescontado), w=d?_arWall(d):null;
+      pend.push(Object.assign(_itemRes(r),{hoy:esHoy(r.fechaDescontado),enLog:r.estado==='en_deposito',ts:d?d.getTime():0,fd:w?w.getDate()+'/'+(w.getMonth()+1):''}));
+    }
+  });
+  const num=x=>Number(String(x.id).replace(/\D/g,''))||0;
+  reemb.sort((a,b)=>num(a)-num(b)); sin.sort((a,b)=>num(a)-num(b)); pend.sort((a,b)=>(a.ts-b.ts)||(num(a)-num(b)));
+  const totR=reemb.reduce((t,x)=>t+x.valor,0), totP=pend.reduce((t,x)=>t+x.valor,0);
+  return {reemb,sin,pend,descN,descTot,totR,totP,neto:totR-descTot};
+}
+function _resumenImagen(S){
+  const W=1080, P=56, MAXL=40, F='system-ui,-apple-system,Segoe UI,Roboto,sans-serif', fm=v=>'$'+fmtMoney(v).replace(/^\$/,'');
+  const TIPO={Cancelado:['#f87171','#3a1d22'], Cambio:['#a78bfa','#2a2340'], Entrega:['#38bdf8','#15303d'], Demorado:['#fbbf24','#3a3017']};
+  const dibujar=g=>{
+    const cut=(t,max)=>{ t=String(t||''); if(g.measureText(t).width<=max) return t; while(t.length>1&&g.measureText(t+'…').width>max) t=t.slice(0,-1); return t+'…'; };
+    const pill=(x,y,w,h,r,fill)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); g.fillStyle=fill; g.fill(); };
+    const tag=(txt,xR,yT,fg,bg)=>{ g.font=`800 22px ${F}`; const tw=g.measureText(txt).width+28; pill(xR-tw,yT,tw,36,18,bg); g.fillStyle=fg; g.textAlign='right'; g.fillText(txt,xR-14,yT+26); g.textAlign='left'; };
+    const hoy=_ahoraAR(); let y;
+    g.fillStyle='#0f1420'; g.fillRect(0,0,W,g.canvas.height);
+    g.fillStyle='#ffffff'; g.font=`800 56px ${F}`; g.fillText('Resumen del día',P,96);
+    g.fillStyle='#93a0b8'; g.font=`600 34px ${F}`; g.fillText(`${DIAS_LARGO[hoy.getDay()]} ${hoy.getDate()}/${hoy.getMonth()+1}`,P,148);
+    y=184;
+    const tile=(bg,fg,label,sub,monto,mCol)=>{ pill(P-16,y,W-2*P+32,140,24,bg);
+      g.font=`800 40px ${F}`; g.fillStyle=fg; g.fillText(label,P+12,y+60);
+      g.font=`600 28px ${F}`; g.fillStyle='#cbd5e1'; g.fillText(sub,P+12,y+106);
+      g.font=`800 56px ${F}`; g.fillStyle=mCol; g.textAlign='right'; g.fillText(monto,W-P-12,y+88); g.textAlign='left'; y+=156; };
+    const nR=S.reemb.length;
+    if(nR) tile('#14532d','#86efac','💵 Se reembolsa',`${nR} paquete${nR>1?'s':''} volvi${nR>1?'eron':'ó'} a Mikra`,'+'+fm(S.totR),'#ffffff');
+    else tile('#1e293b','#cbd5e1','💵 Se reembolsa','Hoy no volvió nada descontado',fm(0),'#93a0b8');
+    if(S.descN) tile('#3a1d22','#f87171','💸 Descontado hoy',`${S.descN} paquete${S.descN>1?'s':''}`,'-'+fm(S.descTot),'#ffffff');
+    if(nR&&S.descN) tile('#1e293b','#e2e8f0','Total del día','reembolsado − descontado',(S.neto>=0?'+':'-')+fm(Math.abs(S.neto)),S.neto>=0?'#4ade80':'#f87171');
+    const sec=(titulo,sub,col)=>{ y+=26; g.font=`800 36px ${F}`; g.fillStyle=col; g.fillText(titulo,P,y+40);
+      g.font=`600 26px ${F}`; g.fillStyle='#93a0b8'; g.fillText(sub,P,y+80); y+=98; g.fillStyle='#283247'; g.fillRect(P,y,W-2*P,2); y+=20; };
+    const mas=n=>{ if(n>MAXL){ g.font=`600 26px ${F}`; g.fillStyle='#93a0b8'; g.fillText(`… y ${n-MAXL} más`,P,y+30); y+=50; } };
+    if(nR){ sec('💵 Reembolsados','Se habían descontado y volvieron a Mikra','#4ade80');
+      S.reemb.slice(0,MAXL).forEach((x,i)=>{ const tc=TIPO[x.tipo]||TIPO.Demorado;
+        if(i%2===0) pill(P-16,y-6,W-2*P+32,104,18,'#12261c');
+        g.font=`800 34px ${F}`; g.fillStyle='#7aa2ff'; g.fillText(x.id,P,y+44);
+        g.font=`700 34px ${F}`; g.fillStyle='#ffffff'; g.fillText(cut(x.zona,470),P+130,y+44);
+        g.font=`700 28px ${F}`; _tipoYChofer(g,F,x,P+130,y+86,tc[0],540);
+        g.font=`800 36px ${F}`; g.fillStyle='#4ade80'; g.textAlign='right'; g.fillText('+'+fm(x.valor),W-P,y+(x.pend?44:60)); g.textAlign='left';
+        if(x.pend) tag('POR REEMBOLSAR',W-P,y+58,'#fbbf24','#3a3017');
+        y+=112; });
+      mas(nR); }
+    if(S.sin.length){ sec('📦 Volvieron sin reembolso','No se habían descontado: no hay nada que devolver','#cbd5e1');
+      S.sin.slice(0,MAXL).forEach((x,i)=>{ const tc=TIPO[x.tipo]||TIPO.Demorado;
+        if(i%2===0) pill(P-16,y-4,W-2*P+32,70,16,'#151c2b');
+        g.font=`800 30px ${F}`; g.fillStyle='#7aa2ff'; g.fillText(x.id,P,y+44);
+        g.font=`700 30px ${F}`; g.fillStyle='#e2e8f0'; g.fillText(cut(x.zona,560),P+130,y+44);
+        g.font=`700 26px ${F}`; g.fillStyle=tc[0]; g.textAlign='right'; g.fillText(x.tipo,W-P,y+44); g.textAlign='left';
+        y+=76; });
+      mas(S.sin.length); }
+    if(S.pend.length){ sec(`⏳ Siguen descontados · ${S.pend.length}`,'Todavía no volvieron. Si vuelven a Mikra, se reembolsan','#fbbf24');
+      S.pend.slice(0,MAXL).forEach((x,i)=>{ const tc=TIPO[x.tipo]||TIPO.Demorado;
+        if(i%2===0) pill(P-16,y-6,W-2*P+32,96,18,'#1d1a10');
+        g.font=`800 32px ${F}`; g.fillStyle='#7aa2ff'; g.fillText(x.id,P,y+40);
+        g.font=`700 32px ${F}`; g.fillStyle='#ffffff'; g.fillText(cut(x.zona,450),P+130,y+40);
+        g.font=`600 26px ${F}`; const pre=x.fd?`Descontado ${x.fd} · `:''; g.fillStyle='#93a0b8'; g.fillText(pre,P+130,y+80); const lw=g.measureText(pre).width;
+        g.font=`700 26px ${F}`; _tipoYChofer(g,F,x,P+130+lw,y+80,tc[0],Math.max(160,540-lw));
+        g.font=`800 34px ${F}`; g.fillStyle='#fbbf24'; g.textAlign='right'; g.fillText(fm(x.valor),W-P,y+40); g.textAlign='left';
+        if(x.enLog) tag('EN LOGÍSTICA',W-P,y+52,'#38bdf8','#15303d'); else if(x.hoy) tag('HOY',W-P,y+52,'#f87171','#3a1d22');
+        y+=100; });
+      mas(S.pend.length);
+      y+=14; pill(P-16,y,W-2*P+32,100,22,'#3a3017');
+      g.font=`800 36px ${F}`; g.fillStyle='#fbbf24'; g.fillText('Si vuelven, se reembolsan',P+10,y+62);
+      g.textAlign='right'; g.fillStyle='#ffffff'; g.fillText(fm(S.totP),W-P-10,y+62); g.textAlign='left'; y+=100; }
+    return y+40;
+  };
+  const c0=document.createElement('canvas'); c0.width=W; c0.height=8;
+  const H=Math.min(14000,Math.ceil(dibujar(c0.getContext('2d'))));
+  const c=document.createElement('canvas'); c.width=W; c.height=H; dibujar(c.getContext('2d'));
+  return new Promise(res=>c.toBlob(res,'image/png'));
+}
+let _resBlob=null;
+async function verResumenDia(){
+  const S=_resumenDia();
+  if(!S.reemb.length&&!S.sin.length&&!S.descN&&!S.pend.length){ toast('Hoy no hay nada para resumir'); return; }
+  let blob=null; try{ blob=await _resumenImagen(S); }catch(e){}
+  if(!blob){ toast('No se pudo armar la imagen'); return; }
+  _resBlob=blob; const img=document.getElementById('resImg');
+  try{ if(img.src&&img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); }catch(e){}
+  img.src=URL.createObjectURL(blob);
+  document.getElementById('resOv').classList.add('on');
+}
+function compartirResumenDia(){ if(!_resBlob) return; const h=_ahoraAR(); _compartirImagen(_resBlob,`resumen-${h.getDate()}-${h.getMonth()+1}.png`); }
 // Comparte SOLO la imagen (sin texto). En la PC: la copia al portapapeles (para pegar en WhatsApp Web) y la descarga.
 async function _compartirImagen(blob,nombre){
   const file=new File([blob],nombre,{type:'image/png'});
@@ -2479,13 +2589,13 @@ function renderHistorial(){
   if(!visFilters.some(([k])=>k===_histFilter)) _histFilter='todos';
   let evs=evsInWin.filter(ev=>_histFilter==='todos'?true:_histFilter==='hoy'?esMismoDia(new Date(ev.ts),hoy):ev.tipo===_histFilter);
   let html='<div class="filt">'+visFilters.map(([k,l])=>`<div class="fchip ${_histFilter===k?'on':''}" onclick="setHistFilter('${k}')">${l}</div>`).join('')+'</div>';
-  const nRec=_recibidosHoy().length;
-  const nDesc=_descontadosHoy().length, nReem=_reembolsadosHoy().length;
-  if(nRec||nDesc||nReem){
+  let RS=null; try{ RS=_resumenDia(); }catch(e){}
+  const nDesc=_descontadosHoy().length;
+  const hayRes=RS&&(RS.reemb.length||RS.sin.length||RS.descN||RS.pend.length);
+  if(hayRes||nDesc){
     html+='<div style="display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap">';
-    if(nRec) html+=`<button class="newbtn" style="margin:0;flex:1 1 140px;width:auto" onclick="compartirRecibidos()">📤 Recibido hoy (${nRec})</button>`;
+    if(hayRes) html+=`<button class="newbtn" style="margin:0;flex:2 1 220px;width:auto;${RS.totR?'color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)':''}" onclick="verResumenDia()">📊 Resumen de hoy${RS.totR?' · 💵 +$'+fmtMoney(RS.totR).replace(/^\$/,''):''}</button>`;
     if(nDesc) html+=`<button class="newbtn" style="margin:0;flex:1 1 140px;width:auto" onclick="compartirDescontados()">📤 Descontado hoy (${nDesc})</button>`;
-    if(nReem) html+=`<button class="newbtn" style="margin:0;flex:1 1 140px;width:auto;color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)" onclick="compartirReembolsados()">💵 Reembolsado hoy (${nReem})</button>`;
     html+='</div>';
   }
   const clusters=feedClusters(evs);
