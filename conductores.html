@@ -150,6 +150,7 @@
   /* ── Historial de un repartidor ── */
   .hist{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
   .hist h3{margin:0 0 8px;font-size:14px}
+  .grande{font-size:16px;line-height:1.35}
   .hist .linea{font-size:13px;margin-top:6px} .hist .linea b{font-weight:600}
   .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
   .chip{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--card2);border:1px solid var(--line)}
@@ -180,7 +181,7 @@
   .veo{margin:0;padding-left:18px;font-size:13.5px} .veo li{margin:5px 0}
   .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
   .rank th[data-ord]{cursor:pointer;user-select:none} .rank th.on{color:var(--txt)}
-  .rank td:first-child{max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+  .rank td:first-child{white-space:normal;overflow-wrap:anywhere;font-weight:500;min-width:110px}
   @media (max-width:560px){ .tiles{grid-template-columns:repeat(3,1fr)} .tile b{font-size:19px} }
   @media (max-width:700px){ #btnAna .txt{display:none} }
   @media (max-width:420px){ .upd{display:none} }
@@ -395,7 +396,7 @@ function nombreDe(k){
   if (k === '_sin') return 'Sin dato de conductor';
   const alias = lsGet(LS_ALIAS, {});
   if (alias[k]) return alias[k];
-  if (CUENTAS[k]) return `${CUENTAS[k]} (cuenta propia, sin pasar a un conductor)`;
+  if (CUENTAS[k]) return `Todavía sin repartidor (${CUENTAS[k]})`;
   if (k.startsWith('n:')) return titulo(k.slice(2));
   return titulo(REALES[k]) || NOMBRES[k] || ('Conductor ' + k);
 }
@@ -415,7 +416,7 @@ function analizar(e){
   const ahoraTarde = horaNum(Date.now()) >= HORA_LIMITE;
   if (e.status === 'delivered') {
     est = 'ent';
-    if (e.entregado && horaNum(e.entregado) >= HORA_LIMITE) f.push(['n', `Entregado tarde (${hora(e.entregado)})`]);
+    if (e.entregado && horaNum(e.entregado) >= HORA_LIMITE) f.push(['n', `Tarde: después de las ${HORA_LIMITE}`]);
     if (e.visita && e.entregado && ms(e.entregado) - ms(e.visita) > 30 * 60000) f.push(['n', `Entregado en otra visita (la 1ª fue ${hora(e.visita)})`]);
   } else if (e.status === 'not_delivered') {
     est = 'prob'; f.push(['r', 'No entregado' + (e.noEnt ? ` (${hora(e.noEnt)})` : '')]);
@@ -479,7 +480,8 @@ function armarConductores(paradas){
     d.retiro = ret.length ? Math.min(...ret) : null;
     d.primera = ent.length ? Math.min(...ent) : null;
     d.ultima = ent.length ? Math.max(...ent) : null;
-    const desde = d.ultima || d.retiro;
+    // "frenó": ya venía entregando y hace más de 2 h que no entrega nada (antes de la 1ª entrega es normal)
+    const desde = d.ultima;
     d.quieto = DIA === HOY() && d.k !== '_sin' && !CUENTAS[d.k] && d.activos > 0 && desde && (ahora - desde) / 60000 > SIN_MOVER_MIN ? desde : null;
   }
   return [...g.values()].sort((a, b) =>
@@ -505,17 +507,14 @@ function avatar(k){
 const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
 
 function lineaTiempos(d){
-  const x = [];
-  if (d.retiro) x.push(`retiró ${fmtHora.format(new Date(d.retiro))}`);
-  if (d.ultima) x.push(`última entrega ${fmtHora.format(new Date(d.ultima))}` + (DIA === HOY() ? ` (${hace(d.ultima)})` : ''));
-  return x.join(' · ');
+  if (d.ultima) return `última entrega ${fmtHora.format(new Date(d.ultima))}`;
+  if (d.retiro) return `salió ${fmtHora.format(new Date(d.retiro))}`;
+  return '';
 }
 function pillsHTML(d){
-  return `<span class="pill">📍 ${plural(d.paradas.length, 'parada')}${d.nPk > d.paradas.length ? ` · ${d.nPk} paq.` : ''}</span>`
-    + (d.ent ? `<span class="pill green">✅ ${d.ent}</span>` : '')
-    + (d.cam ? `<span class="pill blue">🚚 ${d.cam}</span>` : '')
-    + (d.prob ? `<span class="pill red">✖ ${d.prob}</span>` : '')
-    + (d.rev ? `<span class="pill orange">⚠️ ${plural(d.rev, 'para revisar', 'para revisar')}</span>` : '');
+  return (d.ent ? `<span class="pill green">✅ ${d.ent} ${d.ent === 1 ? 'entregado' : 'entregados'}</span>` : '')
+    + (d.cam ? `<span class="pill blue">🚚 ${d.cam} en camino</span>` : '')
+    + (d.rev ? `<span class="pill orange">⚠️ ${d.rev} para revisar</span>` : '');
 }
 function barraHTML(d){
   const t = d.nPk || 1;
@@ -524,16 +523,13 @@ function barraHTML(d){
 function tarjetaHTML(d){
   const sub = d.k === '_sin'
     ? 'Se entregaron antes de que el servicio anotara el conductor' + (CLAVE === 'ok' ? ' y ML todavía no dio el nombre' : '')
-    : lineaTiempos(d) + (d.quieto ? ` · <span class="q">⏸ ${duracion((Date.now() - d.quieto) / 60000)} sin entregar</span>` : '');
-  // cómo viene en los últimos 30 días (si hay historial)
-  const r = d.k !== '_sin' && !CUENTAS[d.k] ? resumenHist(d.k, 30) : null;
-  const hist = r && r.term >= 3 ? `<span class="pill" title="Últimos 30 días: ${r.ok} de ${r.term} a tiempo">📊 <span class="pct ${clasePct(r.pct)}">${r.pct}%</span> a tiempo</span>` : '';
+    : lineaTiempos(d) + (d.quieto ? ` · <span class="q">⏸ hace ${duracion((Date.now() - d.quieto) / 60000)} que no entrega</span>` : '');
   return `<div class="drv" data-sel="${esc(d.k)}">
     <div class="drv-h">${avatar(d.k)}
       <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}</div><div class="sub">${sub || '&nbsp;'}</div></div>
       <div class="chev">›</div>
     </div>
-    <div class="pills">${pillsHTML(d)}${hist}</div>
+    <div class="pills">${pillsHTML(d)}</div>
     ${barraHTML(d)}
   </div>`;
 }
@@ -552,20 +548,16 @@ function evTexto(l){
 }
 function paqueteHTML(p, corto){
   const e = p.e, [txt, cls] = estadoDe(e), ml = ML[e.id];
-  const tiempos = [
-    e.retirado ? 'retiró ' + hora(e.retirado) : '',
-    e.visita && !(e.entregado && ms(e.entregado) - ms(e.visita) < 5 * 60000) ? '1ª visita ' + hora(e.visita) : '',
-    e.entregado ? 'entregó ' + hora(e.entregado) : '',
-  ].filter(Boolean).join(' · ');
-  // lo entregado tarde no es "para revisar" (ya está): se ve en naranja pero con 🕘
-  const icono = n => n === 'i' ? '↪' : p.a.rev ? '⚠️' : '🕘';
+  // una sola hora: la que importa
+  const h = e.entregado ? hora(e.entregado) : e.visita ? 'pasó ' + hora(e.visita) : e.retirado ? 'salió ' + hora(e.retirado) : '';
+  // solo los avisos que importan (lo entregado tarde se ve con 🕘, no es "para revisar")
+  const avisos = p.a.f.filter(([n]) => n !== 'i');
   return `<div class="pk">
-    <div><span class="st ${cls}">${esc(txt)}</span>${e.uds > 1 ? ` · ${plural(e.uds, 'unidad', 'unidades')}` : ''}</div>
-    <div class="m">${esc(tiempos)}</div>
-    ${p.a.f.map(([n, t]) => `<div class="fl ${n}">${icono(n)} ${esc(t)}</div>`).join('')}
-    ${ml && ml.ev && ml.ev.length ? `<div class="ev">📋 ${ml.ev.map(l => esc(evTexto(l))).join(' · ')}</div>` : ''}
-    ${ml && ml.s && /no va a afectar/i.test(ml.s) ? `<div class="fl i">✓ ${esc(ml.s)}</div>` : ''}
+    <div><span class="st ${cls}">${esc(txt)}</span> <span class="m">${esc(h)}</span></div>
+    ${avisos.map(([n, t]) => `<div class="fl ${n}">${p.a.rev ? '⚠️' : '🕘'} ${esc(t)}</div>`).join('')}
+    ${!corto && e.status !== 'delivered' && ml && ml.ev && ml.ev.length ? `<div class="ev">📋 ${ml.ev.map(l => esc(evTexto(l))).join(' · ')}</div>` : ''}
     ${corto ? '' : `<details class="mas"><summary>Más datos</summary>
+      ${e.retirado ? `<div>Salió: ${esc(hora(e.retirado))}${e.visita && !(e.entregado && ms(e.entregado) - ms(e.visita) < 5 * 60000) ? ` · 1ª visita: ${esc(hora(e.visita))}` : ''}</div>` : ''}
       <div>Comprador: ${esc(e.comprador || '—')}</div>
       ${e.venta ? `<div>Venta: <span class="id" data-copy="${esc(e.venta)}" data-que="N° de venta" title="Copiar">${esc(e.venta)}</span></div>` : ''}
       <div>Envío: <span class="id" data-copy="${esc(e.id)}" data-que="N° de envío" title="Copiar">${esc(e.id)}</span></div>
@@ -588,32 +580,25 @@ function paradaHTML(s){
   </div>`;
 }
 function detalleHTML(d){
-  const sub = d.k === '_sin' ? 'Paquetes sin conductor anotado'
-    : d.k.startsWith('n:') ? 'Nombre según la página de ML' : 'ML ' + esc(NOMBRES[d.k] || d.k);
   const tl = [];
-  if (d.retiro) tl.push(`Retiró <b>${fmtHora.format(new Date(d.retiro))}</b>`);
-  if (d.primera) tl.push(`1ª entrega <b>${fmtHora.format(new Date(d.primera))}</b>`);
+  if (d.retiro) tl.push(`Salió <b>${fmtHora.format(new Date(d.retiro))}</b>`);
+  if (d.primera) tl.push(`primera entrega <b>${fmtHora.format(new Date(d.primera))}</b>`);
   if (d.ultima && d.ultima !== d.primera) tl.push(`última <b>${fmtHora.format(new Date(d.ultima))}</b>`);
-  let ritmo = '';
-  if (d.retiro && d.ultima && d.ent > 1) ritmo = ` · <b>${d.ent} entregas en ${duracion((d.ultima - d.retiro) / 60000)}</b>`;
-  const pend = d.paradas.filter(s => s.est !== 'ent').length;
-  return `<button class="back" data-back>← Todos los conductores</button>
+  return `<button class="back" data-back>← Volver</button>
   <div class="det">
     <div class="drv-h">${avatar(d.k)}
-      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${d.k !== '_sin' ? ` <button class="edit" data-alias="${esc(d.k)}" title="Ponerle otro nombre">✏️</button>` : ''}</div>
-      <div class="sub">${sub}</div></div>
+      <div class="drv-n"><div class="name">${esc(nombreDe(d.k))}${d.k !== '_sin' ? ` <button class="edit" data-alias="${esc(d.k)}" title="Ponerle otro nombre">✏️</button>` : ''}</div></div>
     </div>
-    <div class="kpis">
-      <div class="kpi"><b>${d.paradas.length}</b><span>📍 paradas</span></div>
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
       <div class="kpi"><b class="t-green">${d.ent}</b><span>✅ entregados</span></div>
       <div class="kpi"><b class="t-blue">${d.cam}</b><span>🚚 en camino</span></div>
       <div class="kpi"><b class="${d.rev ? 't-orange' : ''}">${d.rev}</b><span>⚠️ revisar</span></div>
     </div>
-    ${tl.length ? `<div class="tl">${tl.join(' → ')}${ritmo}</div>` : ''}
-    ${d.quieto ? `<div class="alerta">⏸ Hace ${duracion((Date.now() - d.quieto) / 60000)} que no entrega nada y le ${d.activos === 1 ? 'queda 1 paquete sin visitar' : `quedan ${d.activos} paquetes sin visitar`}.</div>` : ''}
+    ${tl.length ? `<div class="tl">${tl.join(' · ')}</div>` : ''}
+    ${d.quieto ? `<div class="alerta">⏸ Hace ${duracion((Date.now() - d.quieto) / 60000)} que no entrega nada.</div>` : ''}
   </div>
   ${historialHTML(d.k)}
-  <div class="sec">Recorrido · ${esc(nombreDia(DIA))} · ${plural(d.paradas.length, 'parada')}${pend ? ` · ${pend} sin entregar` : ''}</div>
+  <div class="sec">Sus entregas · ${esc(nombreDia(DIA))}</div>
   ${d.paradas.map(paradaHTML).join('')}`;
 }
 
@@ -664,7 +649,8 @@ function resumenHist(k, dias){
   r.term = r.n - r.curso - r.otro;          // los que ya tienen resultado
   r.sinEnt = r.aus_t + r.no;                // no lo entregó (o pasó después de hora)
   r.mal = r.tarde + r.sinEnt;
-  r.pct = r.term ? Math.round(r.ok * 100 / r.term) : null;
+  r.tot = r.ok + r.mal;                    // con resultado bueno o malo (ausente no cuenta)
+  r.pct = r.tot ? Math.round(r.ok * 100 / r.tot) : null;
   const col = i => filas.map(([, f]) => f[i]);
   r.ret = mediana(col(H.ret)); r.pri = mediana(col(H.pri)); r.ult = mediana(col(H.ult));
   r.priMin = col(H.pri).filter(Boolean).sort()[0] || null;
@@ -674,33 +660,20 @@ function resumenHist(k, dias){
 const hs = h => h ? h.replace(/^0/, '') : '–';
 function historialHTML(k){
   if (k === '_sin' || CUENTAS[k] || CLAVE !== 'ok') return '';
-  const tit = '<h3>📊 Cómo viene · últimos 30 días</h3>';
-  if (!HIST) return `<div class="hist">${tit}<div class="sub">${HIST_ERR ? `No pude traer el historial (${esc(HIST_ERR)}). Tocá 🔄.` : 'Cargando historial…'}</div></div>`;
+  const tit = '<h3>📅 Últimos 30 días</h3>';
+  if (!HIST) return `<div class="hist">${tit}<div class="sub">${HIST_ERR ? 'No pude traer el historial. Tocá 🔄.' : 'Cargando…'}</div></div>`;
   const r = resumenHist(k, 30);
-  if (!r) return `<div class="hist">${tit}<div class="sub">Todavía no hay historial de este repartidor.</div></div>`;
+  if (!r || !r.tot) return `<div class="hist">${tit}<div class="sub">Todavía no hay historial.</div></div>`;
   const cargados = [0, 1, 2].map(diaMenos);
-  const filas = r.filas.map(([dia, f]) => {
-    const term = f[H.n] - f[H.curso] - f[H.otro], mal = f[H.tarde] + f[H.aus_t] + f[H.no];
-    const p = term ? Math.round(f[H.ok] * 100 / term) : null;
-    return `<tr${cargados.includes(dia) ? ` data-dia="${dia}" title="Ver su recorrido de ese día"` : ''}>
-      <td>${esc(nombreDia(dia))}</td><td class="n">${f[H.n]}</td>
-      <td class="n">${p == null ? '<span class="t-muted">en curso</span>' : `<span class="pct ${clasePct(p)}">${p}%</span>`}</td>
-      <td class="n">${mal || ''}</td><td class="n">${f[H.aus] || ''}</td>
-      <td>${f[H.pri] ? `${hs(f[H.pri])} a ${hs(f[H.ult])}` : '–'}</td></tr>`;
-  }).join('');
-  const zonas = zonasHist(k);
+  const filas = r.filas.map(([dia, f]) => [dia, f, f[H.tarde] + f[H.aus_t] + f[H.no]]).filter(([, f, mal]) => f[H.ok] + mal)
+    .map(([dia, f, mal]) => `<tr${cargados.includes(dia) ? ` data-dia="${dia}" title="Ver sus entregas de ese día"` : ''}>
+      <td>${esc(nombreDia(dia))}</td><td class="n t-green">${f[H.ok] || ''}</td><td class="n t-red">${mal || ''}</td>
+      <td>${f[H.pri] ? `${hs(f[H.pri])} a ${hs(f[H.ult])}` : ''}</td></tr>`).join('');
   return `<div class="hist">${tit}
-    <div class="kpis">
-      <div class="kpi"><b>${r.dias}</b><span>días</span></div>
-      <div class="kpi"><b>${r.n}</b><span>paquetes</span></div>
-      <div class="kpi"><b class="pct ${clasePct(r.pct)}">${r.pct == null ? '–' : r.pct + '%'}</b><span>a tiempo</span></div>
-      <div class="kpi"><b class="${r.mal ? 't-red' : ''}">${r.mal}</b><span>mal</span></div>
-    </div>
-    <div class="linea">✅ <b>${r.ok}</b> a tiempo · 🕘 <b>${r.tarde}</b> tarde · 🚪 <b>${r.aus}</b> comprador ausente · ⛔ <b>${r.sinEnt}</b> sin entregar${r.curso ? ` · 🚚 ${r.curso} en curso` : ''}</div>
-    <div class="linea">🕐 Retira <b>~${hs(r.ret)}</b> · empieza a entregar <b>~${hs(r.pri)}</b>${r.priMin && r.priMin !== r.pri ? ` (nunca antes de las ${hs(r.priMin)})` : ''} · termina <b>~${hs(r.ult)}</b>${r.ultMax && r.ultMax !== r.ult ? ` (la más tarde ${hs(r.ultMax)})` : ''}</div>
-    ${zonas.length ? `<div class="chips">${zonas.map(([z, n]) => `<span class="chip">📍 ${esc(z)} · ${n}</span>`).join('')}</div>` : ''}
-    <div class="scroll"><table class="tabla"><thead><tr><th>Día</th><th class="n">Paq.</th><th class="n">A tiempo</th><th class="n">Mal</th><th class="n">Ausente</th><th>Entregó de</th></tr></thead><tbody>${filas}</tbody></table></div>
-    <div class="sub" style="margin-top:7px">A tiempo = entregado antes de las 21 del día que lo retiró (o del día que prometió ML). Mal = tarde o sin entregar. Ausente = pasó a tiempo y el comprador no estaba.</div>
+    <div class="grande">Entregó bien <b>${r.ok} de ${r.tot}</b> <span class="pct ${clasePct(r.pct)}">(${r.pct}%)</span></div>
+    ${r.pri ? `<div class="linea">🕐 Suele entregar de <b>${hs(r.pri)}</b> a <b>${hs(r.ult)}</b></div>` : ''}
+    <div class="scroll"><table class="tabla"><thead><tr><th>Día</th><th class="n">✅ Bien</th><th class="n">❌ Mal</th><th>Entregó de</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="sub" style="margin-top:6px">Bien = entregado antes de las 21 · Mal = tarde o no entregado</div>
   </div>`;
 }
 
@@ -726,7 +699,7 @@ function notaHTML(){
 /* ══════════════════════════════════════════════════════════════════
    ANÁLISIS: todos los repartidores juntos (para el encargado de logística)
 ══════════════════════════════════════════════════════════════════ */
-let ORD = { c: 'n', dir: -1 }, VER_TODOS = false, DIAS_GRAF = [];
+let ORD = { c: 'tot', dir: -1 }, VER_TODOS = false, DIAS_GRAF = [];
 const RANGOS = [7, 14, 30];
 function rango(){ const r = lsGet(LS_RANGO, 14); return RANGOS.includes(r) ? r : 14; }
 function filasAnalisis(R){
@@ -735,85 +708,43 @@ function filasAnalisis(R){
 }
 function analisisHTML(){
   let html = `<button class="back" data-back>← Volver</button>
-    <h2 style="margin:2px 0 4px;font-size:18px">📊 Cómo vienen los repartidores</h2>`;
+    <h2 style="margin:2px 0 6px;font-size:18px">📊 Cómo vienen los repartidores</h2>`;
   if (CLAVE !== 'ok') return html + notaHTML();
-  if (!HIST) return html + `<div class="msg">${HIST_ERR ? `No pude traer el historial (${esc(HIST_ERR)}). Tocá 🔄.` : 'Cargando historial…'}</div>`;
-  const R = rango(), desde = diaMenos(R - 1);
-  html += `<div class="rango">${RANGOS.map(n => `<button class="dia${n === R ? ' on' : ''}" data-rango="${n}">Últimos ${n} días</button>`).join('')}</div>`;
+  if (!HIST) return html + `<div class="msg">${HIST_ERR ? 'No pude traer el historial. Tocá 🔄.' : 'Cargando…'}</div>`;
+  const R = rango();
+  html += `<div class="rango">${RANGOS.map(n => `<button class="dia${n === R ? ' on' : ''}" data-rango="${n}">${n} días</button>`).join('')}</div>`;
+  const rows = filasAnalisis(R).filter(r => r.tot);
+  if (!rows.length) return html + `<div class="msg">No hay entregas en estos días.</div>`;
+  const ok = rows.reduce((t, r) => t + r.ok, 0), tot = rows.reduce((t, r) => t + r.tot, 0), pct = Math.round(ok * 100 / tot);
+  html += `<div class="caja"><div class="grande">Se entregó bien el <b class="pct ${clasePct(pct)}">${pct}%</b> de los paquetes <span class="t-muted">(${ok} de ${tot})</span></div></div>`;
+  const veo = loQueVeo(rows);
+  if (veo.length) html += `<div class="caja"><h3>🔎 Para tener en cuenta</h3><ul class="veo">${veo.map(l => `<li>${l}</li>`).join('')}</ul></div>`;
 
-  const rows = filasAnalisis(R);
-  // por día, todos juntos
-  const dias = {};
-  for (const r of rows) for (const [dia, f] of r.filas) {
-    const x = dias[dia] ||= { dia, n: 0, ok: 0, aus: 0, mal: 0, curso: 0, otro: 0 };
-    x.n += f[H.n]; x.ok += f[H.ok]; x.aus += f[H.aus]; x.mal += f[H.tarde] + f[H.aus_t] + f[H.no]; x.curso += f[H.curso]; x.otro += f[H.otro];
-  }
-  DIAS_GRAF = Object.values(dias).sort((a, b) => a.dia < b.dia ? -1 : 1);
-  for (const x of DIAS_GRAF) { x.term = x.n - x.curso - x.otro; x.pct = x.term ? Math.round(x.ok * 100 / x.term) : null; }
-  const T = rows.reduce((t, r) => { for (const c of ['n', 'ok', 'tarde', 'aus', 'sinEnt', 'term', 'mal']) t[c] += r[c]; return t; },
-    { n: 0, ok: 0, tarde: 0, aus: 0, sinEnt: 0, term: 0, mal: 0 });
-  const pct = T.term ? Math.round(T.ok * 100 / T.term) : null;
-  if (!rows.length) return html + `<div class="msg">No hay paquetes con repartidor en los últimos ${R} días.</div>`;
-
-  html += `<div class="tiles">
-    <div class="tile"><b>${T.n}</b><span>📦 paquetes</span></div>
-    <div class="tile"><b class="pct ${clasePct(pct)}">${pct ?? '–'}%</b><span>✅ a tiempo</span></div>
-    <div class="tile"><b>${T.mal}</b><span>❌ tarde o sin entregar</span></div>
-    <div class="tile"><b>${T.aus}</b><span>🚪 comprador ausente</span></div>
-    <div class="tile"><b>${rows.length}</b><span>🏍️ repartidores</span></div>
-  </div>`;
-
-  // gráfico día por día (barras apiladas: a tiempo / ausente / mal / en curso)
-  const max = Math.max(...DIAS_GRAF.map(x => x.n), 1), ALTO = 128;
-  const seg = (v, cls) => v ? `<i class="seg" style="height:${Math.max(2, v / max * ALTO)}px;background:var(${cls})"></i>` : '';
-  html += `<div class="caja"><h3>Día por día</h3><div class="sub">Paquetes según el día que los retiraron. Tocá una barra para ver el detalle.</div>
-    <div class="ley2"><span><i style="background:var(--s-ok)"></i>✅ A tiempo</span><span><i style="background:var(--s-aus)"></i>🚪 Ausente</span><span><i style="background:var(--s-mal)"></i>❌ Tarde o sin entregar</span><span><i style="background:var(--s-curso)"></i>🚚 En curso</span></div>
-    <div class="scroll"><div class="graf" id="graf">${DIAS_GRAF.map((x, i) => `<div class="col" data-i="${i}"><div class="tot">${x.n}</div>${seg(x.curso + x.otro, '--s-curso')}${seg(x.mal, '--s-mal')}${seg(x.aus, '--s-aus')}${seg(x.ok, '--s-ok')}</div>`).join('')}</div>
-    <div class="ejes">${DIAS_GRAF.map(x => `<span>${esc(diaCorto(x.dia))}</span>`).join('')}</div></div>
-    <details class="mas"><summary>Ver como tabla</summary><div class="scroll"><table class="tabla"><thead><tr><th>Día</th><th class="n">Paq.</th><th class="n">A tiempo</th><th class="n">Ausente</th><th class="n">Mal</th><th class="n">En curso</th></tr></thead><tbody>
-      ${DIAS_GRAF.slice().reverse().map(x => `<tr><td>${esc(nombreDia(x.dia))}</td><td class="n">${x.n}</td><td class="n">${x.ok}${x.pct != null ? ` <span class="pct ${clasePct(x.pct)}">(${x.pct}%)</span>` : ''}</td><td class="n">${x.aus}</td><td class="n">${x.mal}</td><td class="n">${x.curso + x.otro}</td></tr>`).join('')}
-    </tbody></table></div></details></div>`;
-
-  html += `<div class="caja"><h3>🔎 Lo que veo</h3><ul class="veo">${loQueVeo(rows, T, pct, R).map(l => `<li>${l}</li>`).join('')}</ul></div>`;
-
-  // ranking
-  const cols = [['nombre', 'Repartidor'], ['dias', 'Días'], ['n', 'Paq.'], ['pct', 'A tiempo'], ['tarde', 'Tarde'], ['sinEnt', 'Sin entregar'], ['aus', 'Ausente'], ['ret', 'Retira'], ['pri', 'Entrega de'], ['ult', 'hasta'], ['zona', 'Zona']];
-  const val = (r, c) => c === 'nombre' ? nombreDe(r.k).toLowerCase() : c === 'zona' ? ((zonasHist(r.k)[0] || [''])[0]).toLowerCase() : r[c] ?? (ORD.dir > 0 ? '~' : '');
-  const lista = rows.slice().sort((a, b) => { const x = val(a, ORD.c), y = val(b, ORD.c); return (x < y ? -1 : x > y ? 1 : 0) * ORD.dir || b.n - a.n; });
-  const MIN = 3, visibles = VER_TODOS ? lista : lista.filter(r => r.n >= MIN);
-  html += `<div class="caja"><h3>🏍️ Repartidor por repartidor</h3><div class="sub">Tocá un título para ordenar · tocá un repartidor para ver su ficha.</div>
-    <div class="scroll"><table class="tabla rank"><thead><tr>${cols.map(([c, t]) => `<th data-ord="${c}" class="${['nombre', 'zona', 'ret', 'pri', 'ult'].includes(c) ? '' : 'n'}${ORD.c === c ? ' on' : ''}">${t}${ORD.c === c ? (ORD.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
-    ${visibles.map(r => `<tr data-sel="${esc(r.k)}"><td title="${esc(nombreDe(r.k))}">${esc(nombreDe(r.k))}</td><td class="n">${r.dias}</td><td class="n">${r.n}</td>
-      <td class="n">${r.pct == null ? '–' : `<span class="pct ${clasePct(r.pct)}">${r.pct}%</span>`}</td><td class="n">${r.tarde || ''}</td><td class="n">${r.sinEnt || ''}</td><td class="n">${r.aus || ''}</td>
-      <td>${hs(r.ret)}</td><td>${hs(r.pri)}</td><td>${hs(r.ult)}</td><td>${esc((zonasHist(r.k)[0] || ['–'])[0])}</td></tr>`).join('')}
+  const cols = [['nombre', 'Repartidor'], ['tot', 'Paq.'], ['pct', 'Bien'], ['pri', 'Horario']];
+  const val = (r, c) => c === 'nombre' ? nombreDe(r.k).toLowerCase() : r[c] ?? (ORD.dir > 0 ? '~' : '');
+  const lista = rows.slice().sort((a, b) => { const x = val(a, ORD.c), y = val(b, ORD.c); return (x < y ? -1 : x > y ? 1 : 0) * ORD.dir || b.tot - a.tot; });
+  const MIN = 3, visibles = VER_TODOS ? lista : lista.filter(r => r.tot >= MIN);
+  html += `<div class="caja"><h3>🏍️ Repartidores</h3><div class="sub">Tocá uno para ver sus entregas.</div>
+    <div class="scroll"><table class="tabla rank"><thead><tr>${cols.map(([c, t]) => `<th data-ord="${c}" class="${['nombre', 'pri'].includes(c) ? '' : 'n'}${ORD.c === c ? ' on' : ''}">${t}${ORD.c === c ? (ORD.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
+    ${visibles.map(r => `<tr data-sel="${esc(r.k)}"><td title="${esc(nombreDe(r.k))}">${esc(nombreDe(r.k))}</td><td class="n">${r.tot}</td>
+      <td class="n"><span class="pct ${clasePct(r.pct)}">${r.pct}%</span></td><td>${r.pri ? `${hs(r.pri)}–${hs(r.ult)}` : '–'}</td></tr>`).join('')}
     </tbody></table></div>
-    ${lista.length > visibles.length || VER_TODOS ? `<button data-todos style="margin-top:8px">${VER_TODOS ? `Ver solo los de ${MIN} paquetes o más` : `Ver todos (${lista.length}; hay ${lista.length - visibles.length} con 1 o 2 paquetes)`}</button>` : ''}
-    <div class="sub" style="margin-top:8px">Horarios = lo de un día típico (la mitad de los días empieza antes y la mitad después). Desde el 15/12 se sabe el repartidor de todos los paquetes; antes, solo de los que leyó el script de Ventas.</div></div>`;
+    ${lista.length > visibles.length || VER_TODOS ? `<button data-todos style="margin-top:8px">${VER_TODOS ? 'Ver menos' : `Ver todos (${lista.length})`}</button>` : ''}</div>`;
   return html;
 }
-// Conclusiones automáticas para el encargado de logística
-function loQueVeo(rows, T, pct, R){
+// Lo más importante, en pocas palabras
+function loQueVeo(rows){
   const L = [], nom = r => `<b>${esc(nombreDe(r.k))}</b>`;
-  const ok = rows.filter(r => r.term >= 5);
-  L.push(`En los últimos ${R} días se entregó a tiempo el <b>${pct}%</b> (${T.ok} de ${T.term} paquetes con resultado).`);
-  const peor = DIAS_GRAF.filter(x => x.term >= 10 && x.pct != null).sort((a, b) => a.pct - b.pct)[0];
-  if (peor && peor.pct < pct - 5) L.push(`El peor día fue el <b>${esc(nombreDia(peor.dia))}</b>: ${peor.pct}% a tiempo (${peor.mal} de ${peor.n} tarde o sin entregar).`);
-  const malos = ok.filter(r => r.mal >= 3 && r.pct < pct).sort((a, b) => a.pct - b.pct || b.mal - a.mal).slice(0, 3);
-  if (malos.length) L.push(`Los que más fallan: ${malos.map(r => `${nom(r)} (${r.mal} de ${r.term} mal, ${r.pct}% a tiempo)`).join(', ')}.`);
-  const ausProm = T.term ? T.aus / T.term : 0;
-  const aus = ok.filter(r => r.aus >= 3 && r.aus / r.term >= Math.max(2 * ausProm, .12)).sort((a, b) => b.aus / b.term - a.aus / a.term).slice(0, 3);
-  if (aus.length) L.push(`Marcan "comprador ausente" mucho más que el resto (promedio ${Math.round(ausProm * 100)}%): ${aus.map(r => `${nom(r)} ${r.aus} de ${r.term} (${Math.round(r.aus * 100 / r.term)}%)`).join(', ')}. Vale la pena chequear si de verdad pasaron.`);
-  const buenos = rows.filter(r => r.term >= 8 && r.pct >= 97).sort((a, b) => b.term - a.term).slice(0, 4);
-  if (buenos.length) L.push(`Los más cumplidores: ${buenos.map(r => `${nom(r)} (${r.pct}% de ${r.term})`).join(', ')}.`);
-  const conH = rows.filter(r => r.dias >= 2 && r.pri && r.ult);
-  if (conH.length >= 3) {
-    const tem = conH.slice().sort((a, b) => a.pri < b.pri ? -1 : 1)[0], tar = conH.slice().sort((a, b) => a.ult > b.ult ? -1 : 1)[0];
-    L.push(`Empieza a entregar más temprano ${nom(tem)} (~${hs(tem.pri)}); termina más tarde ${nom(tar)} (~${hs(tar.ult)}).`);
-    const justos = conH.filter(r => r.ult >= '20:30').sort((a, b) => a.ult > b.ult ? -1 : 1);
-    if (justos.length) L.push(`Suelen terminar pegados a las 21 (un día típico, después de las 20:30): ${justos.slice(0, 6).map(r => `${nom(r)} ~${hs(r.ult)}`).join(', ')}${justos.length > 6 ? ` y ${justos.length - 6} más` : ''}. Son los que más riesgo tienen de llegar tarde: conviene darles menos paquetes o zonas más cerca.`);
-  }
+  const con = rows.filter(r => r.tot >= 5);
+  const malos = con.filter(r => r.pct < 75).sort((a, b) => a.pct - b.pct).slice(0, 3);
+  if (malos.length) L.push(`❌ Entregan mal seguido: ${malos.map(r => `${nom(r)} (${r.pct}%)`).join(', ')}.`);
+  const buenos = con.filter(r => r.pct === 100).sort((a, b) => b.tot - a.tot).slice(0, 3);
+  if (buenos.length) L.push(`✅ Nunca fallan: ${buenos.map(r => `${nom(r)} (${r.tot} de ${r.tot})`).join(', ')}.`);
+  const tarde = rows.filter(r => r.dias >= 2 && r.ult && r.ult >= '20:30').sort((a, b) => a.ult > b.ult ? -1 : 1).slice(0, 3);
+  if (tarde.length) L.push(`🕘 Terminan muy cerca de las 21: ${tarde.map(r => `${nom(r)} (~${hs(r.ult)})`).join(', ')}.`);
   return L;
 }
+
 function tipGraf(ev){
   const tip = document.getElementById('tip'), col = ev.target.closest && ev.target.closest('.col');
   if (!col) { tip.style.display = 'none'; return; }
@@ -874,12 +805,11 @@ function render(){
     html = detalleHTML(d) + (d.paradas.length ? '' : `<div class="msg">No tiene paquetes ${FILTRO || q ? 'con este filtro' : 'este día'}.</div>`);
   } else {
     html = notaHTML();
-    const conDato = conds.filter(x => x.k !== '_sin'), sin = conds.find(x => x.k === '_sin');
+    // repartidores primero; al final lo que todavía no tiene repartidor (cuenta propia / sin dato)
+    const conDato = conds.filter(x => x.k !== '_sin' && !CUENTAS[x.k]), resto = conds.filter(x => x.k === '_sin' || CUENTAS[x.k]);
     if (!conds.length) html += `<div class="msg">No hay paquetes ${q || FILTRO ? 'con este filtro' : DIA === HOY() ? 'en la calle ni entregados hoy' : 'ese día'}.</div>`;
-    const quietos = conDato.filter(x => x.quieto);
-    if (quietos.length) html += `<div class="note" style="border-color:rgba(240,136,62,.5);color:var(--orange)">⏸ ${plural(quietos.length, 'conductor')} con paquetes sin visitar y sin entregar nada hace más de ${SIN_MOVER_MIN / 60} h: ${quietos.map(x => esc(nombreDe(x.k))).join(', ')}.</div>`;
     html += conDato.map(tarjetaHTML).join('');
-    if (sin) html += `<div class="sec">Sin dato de conductor</div>` + tarjetaHTML(sin);
+    if (resto.length) html += `<div class="sec">Sin repartidor</div>` + resto.map(tarjetaHTML).join('');
   }
   document.getElementById('app').innerHTML = html;
   dibujarMapa(d ? d.paradas : paradas, !!d);
