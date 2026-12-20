@@ -1710,7 +1710,7 @@ function _ceHoySection(){
   const ini=new Date(TARGET); ini.setHours(0,0,0,0); ini.setDate(ini.getDate()-1);
   while(ini.getDay()===0||ini.getDay()===6) ini.setDate(ini.getDate()-1);
   ini.setDate(ini.getDate()+1);
-  const ce=[]; _reclamosMap.forEach(r=>{ if(!_esCE(r)||!esActivo(r)) return; const f=_parseFechaFlexible(r.fechaAlta); const fd=f&&_diaAR(f); if(fd&&fd>=ini&&fd<=fin) ce.push(r); });
+  const ce=[]; _reclamosMap.forEach(r=>{ if(!_esCE(r)||!esActivo(r)) return; const fd=_diaDesde(r); if(fd&&fd>=ini&&fd<=fin) ce.push(r); });   // al que le cambiaron el día, aparece ese día
   if(!ce.length)return '';
   ce.sort((a,b)=>(Number(String(a.id).replace(/\D/g,''))||0)-(Number(String(b.id).replace(/\D/g,''))||0));
   const head=`<div class="ce-head${_ceAbierto?' open':''}" onclick="toggleCE()">
@@ -1850,8 +1850,14 @@ function resolverItems(){
   return out.sort((a,b)=>{ const fa=_parseFechaFlexible(a.fechaAlta), fb=_parseFechaFlexible(b.fechaAlta); return (fb?fb.getTime():0)-(fa?fa.getTime():0); });
 }
 // Días de CALENDARIO desde el alta (no de 24 h): cargado ayer a las 14 h → hoy a la mañana dice "ayer"
-function diasCaso(r){ const f=_parseFechaFlexible(r.fechaAlta); if(!f)return null; return Math.round((_hoyAR().getTime()-_diaAR(f).getTime())/86400000); }
-function diasChip(r){ const d=diasCaso(r); if(d==null||d<0)return ''; const txt=d===0?'hoy':(d===1?'ayer':d+' días'); let st=''; if(d>15)st='color:var(--devolver);font-weight:800'; else if(d>=10)st='color:var(--amber);font-weight:800'; return `<span class="pk-dias" style="${st}">${txt}</span>`; }
+// Desde qué día cuentan los "N días": el alta; o, si le cambiaron el día al cambio/entrega (app Cambios → 📅 Cambiar día),
+// ese día (fechaDesde, DD/MM/AAAA). El alta no se toca: sigue siendo "Caso creado" en la cronología.
+function _diaDesde(r){
+  const m=String(r.fechaDesde||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m){ const v=new Date(+m[3],+m[2]-1,+m[1]); if(!isNaN(v)) return v; }
+  const f=_parseFechaFlexible(r.fechaAlta); return f?_diaAR(f):null; }
+function diasCaso(r){ const f=_diaDesde(r); if(!f)return null; return Math.round((_hoyAR().getTime()-f.getTime())/86400000); }
+function diasChip(r){ const d=diasCaso(r); if(d!=null&&d<0&&r.fechaDesde) return `<span class="pk-dias">📅 ${esc(String(r.fechaDesde).slice(0,5))}</span>`; if(d==null||d<0)return ''; const txt=d===0?'hoy':(d===1?'ayer':d+' días'); let st=''; if(d>15)st='color:var(--devolver);font-weight:800'; else if(d>=10)st='color:var(--amber);font-weight:800'; return `<span class="pk-dias" style="${st}">${txt}</span>`; }
 function _needRefund(r){ return (r.estado==='recibido'||r.estado==='entregado')&&r.fechaDescontado; }
 // filtro rápido de Hoy (por estado de envío)
 let _hoyFilter=null;
