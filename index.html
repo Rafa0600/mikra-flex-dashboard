@@ -257,6 +257,7 @@
   .pk-right .pk-diasx{margin-top:2px}
   .selbox{width:22px;height:22px;border-radius:6px;border:2px solid var(--ink-3);display:grid;place-items:center;flex:0 0 auto;font-size:13px;font-weight:800;color:#fff}
   .selbox.on{background:var(--accent);border-color:var(--accent)}
+  .pk.link{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
   .pk.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
   .pk{position:relative}
   .rec-ck{position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none}
@@ -1692,6 +1693,7 @@ function renderHoy(){
   });
   cont.innerHTML=html;
   bindLongPress(); _recPintar();
+  if(_linkSid){ const pk=cont.querySelector('.pk[data-sid="'+_linkSid+'"]'); if(pk) pk.classList.add('open','link'); }   // el envío que vino por link sigue abierto
 }
 // Cambios/entregas pendientes que se coordinan (aparecen en Hoy para seguirlos)
 // Sección plegable: arranca cerrada (solo el resumen) y recuerda si la abriste.
@@ -1815,7 +1817,7 @@ function hoyCard(i){
       <div class="info">👤 ${esc(comprador)} ${rep}</div>
       ${_chofer(sh)&&_chofer(sh).chofer?`<div class="info">🏍️ ${esc(_chofer(sh).chofer)}</div>`:''}
       ${_miniTimeline(sh)}
-      <div class="pk-btns"><button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>${ROL==='log'&&sh._state!=='entregado'?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
+      <div class="pk-btns"><button class="abtn ab-blue" onclick="ubicacionCaso('${sid}')">📍 Ubicación</button>${(ROL==='log'&&sh._state!=='entregado')||sid===_linkSid?`<button class="abtn ab-amber" onclick="reclamar('${sid}')">📣 Reclamar</button>`:''}</div>
       <button class="moreb" onclick="tgo(this)"><span>⋯</span> Más opciones</button>
       <div class="pk-acts">
         <button class="abtn ab-green" onclick="verTimeline('${sid}')">🔍 Historial</button>
@@ -2621,6 +2623,7 @@ function tgCard(row){
   const pk=row.parentElement;
   if(_recSel.size&&pk.dataset.rec){ recToggle(pk.dataset.sid); return; }   // en modo reclamo, tocar = (des)marcar
   pk.classList.toggle('open');
+  if(pk.dataset.sid===_linkSid){ _linkSid=null; pk.classList.remove('link'); }   // lo cerraste vos: ya no se reabre solo
 }
 // ── RECLAMAR ENVÍOS ── doble toque en un envío (Hoy / Reprogramados / Tareas) lo marca; con uno marcado,
 // tocar otros los suma. La barra de abajo arma una imagen cortita (zona, dirección, estado) para mandar.
@@ -3791,8 +3794,29 @@ cargarTodo();
     if(!_shipById.has(id)) _shipById.set(id,{shipping:d.shipping,orders:d.order&&d.order.id?[d.order]:[]});
     return verTimeline(id);
   }
-  verTimeline(sid);
+  if(!_irAlEnvioEnHoy(sid)) verTimeline(sid);   // envío viejo (fuera de los 14 días), cancelado o solo caso → cronología como antes
 })();
+// Link desde Mensajería: en vez de la cronología, va a Hoy en el DÍA de ese envío, sin filtros,
+// lo deja abierto (desglosado) y marcado en su zona, y lo trae a la vista. Devuelve false si no está en Hoy.
+var _linkSid=null;
+function _irAlEnvioEnHoy(sid){
+  const e=_shipById.get(String(sid)); const sh=e&&e.shipping;
+  if(!sh||sh.logistic_type!=='self_service'||getOrderState(sh)==='cancelado') return false;
+  const h=sh.status_history||{}, so=sh.shipping_option||{};
+  const cands=[h.date_shipped,h.date_delivered,h.date_not_delivered,so.estimated_delivery_time&&so.estimated_delivery_time.date,
+    so.estimated_delivery_limit&&so.estimated_delivery_limit.date,so.estimated_delivery_final&&so.estimated_delivery_final.date,_fechaPromesa(sh)]
+    .filter(Boolean).map(x=>_diaAR(x)).filter(d=>!isNaN(d));
+  let dia=cands.find(d=>esEntregaParaFecha(sh,d));
+  if(!dia){ const d0=_hoyAR(); for(let k=-20;k<=10&&!dia;k++){ const d=new Date(d0); d.setDate(d.getDate()+k); if(esEntregaParaFecha(sh,d)) dia=d; } }
+  if(!dia) return false;
+  _linkSid=String(sid); _isAutoTarget=false; _autoAdvanceCount=0; _hoyFilter=null; _hoyGeo=null; _recSel.clear();
+  TARGET=new Date(dia.getFullYear(),dia.getMonth(),dia.getDate());
+  nav('hoy'); renderHoy();
+  const pk=document.querySelector('#v-hoy .pk[data-sid="'+_linkSid+'"]');
+  if(!pk){ _linkSid=null; return false; }
+  setTimeout(()=>{ try{ pk.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){ pk.scrollIntoView(); } },150);
+  return true;
+}
 // ── Datos siempre al día, sin tocar nada ──
 // Con la app a la vista: si lo último bajado de Cloudflare tiene +3 min, se vuelve a bajar.
 // Si además el servidor tiene +10 min (fuera del horario del cron), se le pide que consulte
