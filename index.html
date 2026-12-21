@@ -657,6 +657,13 @@ function esEntregaParaFecha(shipping,targetDate){
 // comprador confirme (shipped / waiting_for_confirmation) y llena date_first_visit con la hora del aviso
 // (NO es una visita fallida). Para la app ya está entregado.
 function _avisoEntrega(sh){ return !!sh && (sh.status||'').toLowerCase()==='shipped' && (sh.substatus||'').toLowerCase()==='waiting_for_confirmation'; }
+// Rechazado en la puerta: ML lo deja "not_delivered / returned" (NO "cancelled") y no lo reintenta → el paquete
+// tiene que volver a Mikra igual que un cancelado en camino (visto 18-12-2026, envío 48874928352).
+function _devueltoML(sh){
+  if(!sh||sh.logistic_type!=='self_service') return false;
+  const h=sh.status_history||{}; if(h.date_delivered||_avisoEntrega(sh)) return false;
+  return (sh.status||'').toLowerCase()==='not_delivered' && ((sh.substatus||'').toLowerCase()==='returned'||!!h.date_returned);
+}
 function getOrderState(shipping){
   if(_avisoEntrega(shipping)) return 'entregado';
   const status=(shipping.status||'').toLowerCase(), substatus=(shipping.substatus||'').toLowerCase();
@@ -1295,9 +1302,10 @@ async function _autoDetectarDevoluciones(){
     const sh=e.shipping, o=(e.orders||[])[0]||{};
     if(!sh||sh.logistic_type!=='self_service') return;
     if(!(sh.status_history&&sh.status_history.date_shipped)) return;
-    if(getOrderState(sh)!=='cancelado') return;
+    const dev=_devueltoML(sh);
+    if(getOrderState(sh)!=='cancelado'&&!dev) return;
     if(_reclamosMap.has(String(sh.id))) return;
-    candidatos.push({sid:String(sh.id),sh,o,source:'snap'});
+    candidatos.push({sid:String(sh.id),sh,o,source:'snap',dev});
   });
 
   // Fase 2: shipped_log del worker — captura los que ML borró o que desaparecieron del API
@@ -1311,9 +1319,10 @@ async function _autoDetectarDevoluciones(){
       if(inSnap){
         // Está en el snap pero ML borró date_shipped → ya cancelado sin registro
         const sh=inSnap.shipping;
-        if(getOrderState(sh)!=='cancelado') return;            // todavía no cancelado → esperar
+        const dev=_devueltoML(sh);
+        if(getOrderState(sh)!=='cancelado'&&!dev) return;      // todavía no cancelado → esperar
         const o=(inSnap.orders||[])[0]||{};
-        candidatos.push({sid,sh,o,source:'snap'});
+        candidatos.push({sid,sh,o,source:'snap',dev});
       } else {
         // Desapareció completamente del API de ML → usar datos del shipped_log
         candidatos.push({sid,sh:null,o:null,source:'log',item});
@@ -1323,7 +1332,7 @@ async function _autoDetectarDevoluciones(){
 
   if(!candidatos.length) return;
 
-  const proms=candidatos.map(({sid,sh,o,source,item})=>{
+  const proms=candidatos.map(({sid,sh,o,source,item,dev})=>{
     let zona,comprador,valor,cuenta,orderId;
     if(source==='log'&&!sh){
       zona=item.zona||''; comprador=item.comprador||'';
@@ -1337,7 +1346,7 @@ async function _autoDetectarDevoluciones(){
       cuenta=sellerToCuenta[String(o.seller&&o.seller.id)]||'';
       orderId=String(o.id||sh.order_id||'');
     }
-    return _gasReclamo({action:'add_reclamo',shippingId:sid,orderId,comprador,zona,cuenta,tipo:'driver_devolver',valor,fechaEstimada:'',notas:''})
+    return _gasReclamo({action:'add_reclamo',shippingId:sid,orderId,comprador,zona,cuenta,tipo:'driver_devolver',valor,fechaEstimada:'',notas:dev?'⚡ No se entregó (rechazado / devuelto) · automático':''})
       .then(res=>{ if(res&&res.ok&&res.record){ _reclamosMap.set(sid,res.record); return true; } return false; });
   });
   const results=await Promise.all(proms);
@@ -1386,6 +1395,7 @@ function _esReprogItem(sh){
   if(!sh||sh.logistic_type!=='self_service') return false;
   const rec=_reclamosMap.get(String(sh.id));
   if(rec&&RESUELTOS.has(rec.estado)) return false;   // ya volvió / se cerró el caso
+  if(rec&&_devueltoML(sh)) return false;               // rechazado/devuelto con caso → está en Cancelados (A resolver)
   return getOrderState(sh)==='reprogramado' || _esSinEntregar(sh);
 }
 function reprogItems(){
