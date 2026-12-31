@@ -3901,10 +3901,10 @@ function pintarMapa(){
   filas.sort((a,b)=>(b.st==='reprogramado')-(a.st==='reprogramado')||a.z.localeCompare(b.z,'es'));
   document.getElementById('mapLista').innerHTML=filas.map(f=>`<button class="mr" data-m="${esc(f.id)}" onclick="mapIr('${esc(f.id)}')"><span><b>${esc(f.z)}</b><br><small>${esc(f.c)}</small></span>${f.st==='en-camino'?`<small>${esc(f.ch)}</small>`:`<span class="pl ${VCLS[f.st]||'v-im'}">${f.t}</span>`}</button>`).join('')||'<div class="empty">Ninguno con ese filtro.</div>';
   if(_mapFocus){
-    leafletMap.setView(_mapFocus,16);
+    leafletMap.setView(_mapFocus,16,{animate:false});
     try{ L.marker(_mapFocus,{zIndexOffset:1000}).addTo(markersLayer).bindPopup(esc(_mapFocusLabel||'Acá')).openPopup(); }catch(e){}
     _mapFocus=null; _mapFocusLabel='';
-  } else if(bounds.length){ leafletMap.fitBounds(bounds,{padding:[40,40]}); }
+  } else if(bounds.length){ leafletMap.invalidateSize({pan:false,animate:false}); leafletMap.fitBounds(bounds,{padding:[40,40],animate:false}); }
   else{ toast('No hay entregas con ubicación para '+(esHoy(TARGET)?'hoy':fmtDMY(TARGET))); }
 }
 
@@ -4124,7 +4124,7 @@ function _reabrir(){ if(!_abSid||document.querySelector('.view.on .pk.open')) re
 document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.pk-row[tabindex],tr.zo,.tab,.fchip')){ e.preventDefault(); e.target.click(); } });
 function tema(){ const o=document.documentElement.classList.toggle('osc'); try{ localStorage.setItem('_v2_tema',o?'osc':''); }catch(e){} closeSheet('menu'); }
 var _mk=new Map();
-function mapIr(sid){ const m=_mk.get(sid); if(!m) return; document.querySelectorAll('.mr').forEach(b=>b.classList.toggle('on',b.dataset.m===sid)); leafletMap.setView(m.getLatLng(),15); m.openPopup(); }
+function mapIr(sid){ const m=_mk.get(sid); if(!m) return; document.querySelectorAll('.mr').forEach(b=>b.classList.toggle('on',b.dataset.m===sid)); leafletMap.setView(m.getLatLng(),15,{animate:false}); m.openPopup(); }
 
 /* ══════════════════════════════════════════════════════════════════
    INIT
