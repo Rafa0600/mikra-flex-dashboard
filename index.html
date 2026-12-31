@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d1117">
 <title>Envíos Flex</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -26,11 +26,11 @@
   .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:9px;padding:11px 13px;
     background:var(--surface);border-bottom:1px solid var(--line)}
   .top .sp{flex:1}
-  .icobtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);
+  .icobtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);
     color:var(--ink-2);font-size:15px;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
   .icobtn:active{background:var(--line)}
   .abtn:active,.save:active,.seg-b:active,.fchip:active,.moreb:active,.newbtn:active{opacity:.7;transition:opacity .1s}
-  .dsel{display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;cursor:pointer;color:var(--ink);padding:0}
+  .dsel{display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;cursor:pointer;color:var(--ink);padding:6px 0;min-height:36px}
   .dsel-t{font-weight:850;font-size:18px;letter-spacing:-.02em;white-space:nowrap}
   .dsel-c{font-size:12px;color:var(--ink-3)}
   .sectitle{font-weight:850;font-size:18px;letter-spacing:-.02em;display:inline-flex;align-items:baseline;gap:8px}
@@ -69,7 +69,7 @@
   .tar-que{font-size:12px;color:var(--ink-3);margin-top:2px;line-height:1.35}
   .tar-cnt{display:flex;flex-direction:column;align-items:flex-end;flex:0 0 auto}
   .tar-n{font-size:22px;font-weight:850;color:var(--c);min-width:26px;text-align:right;line-height:1.1}
-  .tar-venc{font-size:10.5px;font-weight:800;color:var(--devolver);white-space:nowrap}
+  .tar-venc{font-size:11.5px;font-weight:800;color:var(--devolver);white-space:nowrap}
   .tar-chev{color:var(--ink-3);font-size:20px;font-weight:700;margin-left:-2px}
   .tar-dias{border-top:1px solid var(--line)}
   .tar-dia{display:flex;align-items:center;gap:11px;padding:11px 12px 11px 16px;cursor:pointer}
@@ -122,7 +122,7 @@
   .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:14px}
   .stat{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
   .stat .v{font-size:19px;font-weight:850;line-height:1}
-  .stat .l{font-size:8px;color:var(--ink-3);font-weight:600;margin-top:3px;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden}
+  .stat .l{font-size:10px;color:var(--ink-3);font-weight:600;margin-top:3px;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden}
   .stat.camino .v{color:var(--camino)} .stat.entreg .v{color:var(--ok)}
   .stat.pend .v{color:var(--amber)} .stat.imp .v{color:var(--accent)} .stat.reprog .v{color:var(--logistica)}
 
@@ -162,8 +162,8 @@
   .pk-main{flex:1;min-width:0}
   .pk-zona{font-weight:750;font-size:14.5px;letter-spacing:-.01em;display:flex;align-items:baseline;gap:6px}
   .pk-zona .z{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:break-word;line-height:1.25}
-  .pk-fecha{font-size:11px;color:var(--ink-3);font-family:var(--f-mono);font-weight:700;margin-left:auto;flex:0 0 auto}
-  .pk-sub{font-size:11.5px;color:var(--ink-3);margin-top:2px}
+  .pk-fecha{font-size:12px;color:var(--ink-3);font-family:var(--f-mono);font-weight:700;margin-left:auto;flex:0 0 auto}
+  .pk-sub{font-size:13px;color:var(--ink-3);margin-top:2px}
   .pk-sub{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;line-height:1.3}
   .pk-sub .calle{color:var(--ink-2);font-weight:650}
   .pk-sub b{color:var(--ok);font-weight:700;font-family:var(--f-mono)}
@@ -172,7 +172,7 @@
   .l-camino{color:var(--camino)}.l-dev{color:var(--devolver)}.l-log{color:var(--logistica)}
   .l-cam{color:var(--cambio)}.l-ok{color:var(--ok)}.l-desc{color:var(--desc)}
   .loc{font-size:10px;font-weight:800;padding:2px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.03em}
-  .state{font-size:10px;font-weight:800;padding:2px 7px;border-radius:20px;white-space:nowrap;flex:0 0 auto;letter-spacing:.01em}
+  .state{font-size:11px;font-weight:800;padding:2px 7px;border-radius:20px;white-space:nowrap;flex:0 0 auto;letter-spacing:.01em}
   .chev{color:var(--ink-3);font-size:18px;transition:transform .2s;flex:0 0 auto}
   .pk.open .chev{transform:rotate(90deg)}
   .pk-det{display:none;padding:2px 14px 14px 14px;flex-direction:column;gap:10px}
@@ -185,6 +185,7 @@
     color:var(--ink-2);background:transparent;border:1px solid var(--line);border-radius:9px;padding:7px 13px;cursor:pointer}
   .pk-acts{display:none;gap:7px;flex-wrap:wrap;justify-content:flex-start}.pk-acts.show{display:flex}
   .pk-btns{display:flex;gap:7px;flex-wrap:wrap}
+  .pk-btns2{padding-top:10px;border-top:1px dashed var(--line)}
   .abtn{font-size:12px;font-weight:750;padding:8px 12px;border-radius:9px;border:1px solid;cursor:pointer;background:transparent}
   .ab-green{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
   .ab-blue{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
@@ -202,7 +203,7 @@
   .stat.stat-on{box-shadow:0 0 0 2px var(--ink-3)}
   .stat.pend.stat-on{box-shadow:0 0 0 2px var(--amber)} .stat.imp.stat-on{box-shadow:0 0 0 2px var(--accent)}
   .stat.camino.stat-on{box-shadow:0 0 0 2px var(--camino)} .stat.entreg.stat-on{box-shadow:0 0 0 2px var(--ok)} .stat.reprog.stat-on{box-shadow:0 0 0 2px var(--logistica)}
-  .s-desc{border-left-color:var(--desc)} .b-desc{background:color-mix(in srgb,var(--desc) 15%,transparent);color:var(--desc)}
+  .s-desc{border-left-color:var(--desc)} .b-desc{background:color-mix(in srgb,var(--desc) 15%,transparent);color:color-mix(in srgb,var(--desc) 85%,#fff)}
 
   .filt{display:flex;gap:7px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
   .rq{position:relative;margin:-4px 0 12px}
@@ -221,7 +222,7 @@
   .pk-art{font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.35}
   .pk-art mark{background:color-mix(in srgb,var(--amber) 35%,transparent);color:var(--ink);border-radius:3px;padding:0 1px}
   .filt::-webkit-scrollbar{display:none}
-  .fchip{flex:0 0 auto;font-size:12px;font-weight:700;padding:7px 13px;border-radius:20px;border:1px solid var(--line);
+  .fchip{flex:0 0 auto;font-size:12px;font-weight:700;padding:9px 14px;border-radius:20px;border:1px solid var(--line);
     background:var(--surface-2);color:var(--ink-2);cursor:pointer}
   .fchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 
@@ -233,9 +234,9 @@
     border-radius:11px;padding:9px 12px;font-size:11.5px;font-weight:700;margin-bottom:12px}
   .pk-val{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
   .fmov{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:750;margin-top:5px}
-  .fmov .fmhora{margin-left:auto;font-size:11px;font-family:var(--f-mono);font-weight:700;color:var(--ink-3)}
+  .fmov .fmhora{margin-left:auto;font-size:12px;font-family:var(--f-mono);font-weight:700;color:var(--ink-3)}
   .pk-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
-  .pk-dias{font-size:11px;font-family:var(--f-mono);font-weight:700;color:var(--ink-3);white-space:nowrap}
+  .pk-dias{font-size:12px;font-family:var(--f-mono);font-weight:700;color:var(--ink-3);white-space:nowrap}
   .pk-cuenta{font-size:10px;font-weight:800;padding:2px 8px;border-radius:9px;white-space:nowrap;letter-spacing:.02em}
   /* Sección plegable de cambios/entregas en Hoy */
   .ce-head{display:flex;align-items:center;gap:9px;padding:11px 13px;margin:2px 0 12px;border-radius:12px;cursor:pointer;user-select:none;
@@ -249,8 +250,9 @@
   /* Card A resolver — estilo compacto */
   .pk-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:8px;vertical-align:middle;flex:0 0 auto}
   .pk-caseid{color:var(--ok);font-family:var(--f-mono);font-weight:800;font-size:12.5px}
-  .pk-money{color:var(--ok);font-family:var(--f-mono);font-weight:800;font-size:12.5px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
-  .pk-diasx{font-family:var(--f-mono);font-weight:750;font-size:11.5px;white-space:nowrap;text-align:right}
+  .pk-money{color:var(--ok);font-family:var(--f-mono);font-weight:800;font-size:12.5px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px;padding:8px 4px;margin:-8px -4px}
+  .pk-money-v{color:var(--ok);font-family:var(--f-mono);font-weight:800;font-size:12.5px}
+  .pk-diasx{font-family:var(--f-mono);font-weight:750;font-size:12px;white-space:nowrap;text-align:right}
   .pk-diasx.c-mut{color:var(--ink-3)}
   .pk-diasx.c-amber{color:var(--amber)}
   .pk-diasx.c-red{color:var(--devolver)}
@@ -288,15 +290,18 @@
   /* ---- pestañas ---- */
   .tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;max-width:520px;margin:0 auto;
     border-top:1px solid var(--line);background:var(--surface)}
-  .tab{flex:1;text-align:center;padding:9px 2px 11px;cursor:pointer;color:var(--ink-3);position:relative;opacity:.5}
+  .tab{flex:1;text-align:center;padding:9px 2px 11px;cursor:pointer;color:var(--ink-3);position:relative}
+  .tab:not(.on) .e{opacity:.6}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
   .tab .e{display:block;font-size:21px;margin-bottom:2px;line-height:1}
   .tab .t{font-size:11px;font-weight:700}
   .tab.on{color:var(--accent);opacity:1;background:color-mix(in srgb,var(--accent) 9%,transparent)}
   .tab.on::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:38px;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
-  .tab .badge{position:absolute;top:4px;left:50%;margin-left:5px;min-width:17px;height:17px;line-height:17px;font-size:9.5px;font-weight:800;background:var(--devolver);color:#fff;border-radius:9px;padding:0 4px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+  .tab .badge{position:absolute;top:4px;left:50%;margin-left:5px;min-width:17px;height:17px;line-height:17px;font-size:10.5px;font-weight:800;background:#d93a45;color:#fff;border-radius:9px;padding:0 4px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
 
   /* ---- overlays ---- */
   .ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:none}
+  #confirm,#pin,#claveOv{z-index:70}
   .ov.on{display:flex}
   .ov.sheet{align-items:flex-end;justify-content:center}
   .ov.modal{align-items:center;justify-content:center}
@@ -313,7 +318,7 @@
   .fld input{flex:1;background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:12px;color:var(--ink);font-size:14px;font-family:var(--f-sans)}
   .fld input:focus{outline:none;border-color:var(--accent)}
   .scanmini{width:48px;border-radius:11px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font-size:16px;cursor:pointer}
-  .save{width:100%;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  .save{width:100%;padding:13px;border-radius:12px;border:none;background:#2f6be0;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
   .scanbig{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:15px;font-size:15px;font-weight:800;cursor:pointer}
   .or{text-align:center;color:var(--ink-3);font-size:11px;font-weight:700;margin:11px 0}
   .found{background:var(--surface-2);border:1px solid color-mix(in srgb,var(--ok) 32%,transparent);border-radius:12px;padding:12px 13px;margin-bottom:15px}
@@ -416,11 +421,11 @@
   </div>
 
   <div class="tabs">
-    <div class="tab on" data-v="hoy" onclick="nav('hoy')"><span class="e">📦</span><span class="t">Hoy</span></div>
-    <div class="tab" data-v="tar" onclick="nav('tar')"><span class="e">📋</span><span class="t">Tareas <span class="badge" id="badgeTar" style="display:none">0</span></span></div>
-    <div class="tab" data-v="res" onclick="nav('res')"><span class="e">🔁</span><span class="t">A resolver <span class="badge" id="badgeRes" style="display:none">0</span></span></div>
-    <div class="tab" data-v="rep" onclick="nav('rep')"><span class="e">🔄</span><span class="t">Reprog. <span class="badge" id="badgeRep" style="display:none">0</span></span></div>
-    <div class="tab" data-v="hist" onclick="nav('hist')"><span class="e">🕐</span><span class="t">Historial</span></div>
+    <div class="tab on" data-v="hoy" role="button" tabindex="0" onclick="nav('hoy')"><span class="e">📦</span><span class="t">Hoy</span></div>
+    <div class="tab" data-v="tar" role="button" tabindex="0" onclick="nav('tar')"><span class="e">📋</span><span class="t">Tareas <span class="badge" id="badgeTar" style="display:none">0</span></span></div>
+    <div class="tab" data-v="res" role="button" tabindex="0" onclick="nav('res')"><span class="e">🔁</span><span class="t">A resolver <span class="badge" id="badgeRes" style="display:none">0</span></span></div>
+    <div class="tab" data-v="rep" role="button" tabindex="0" onclick="nav('rep')"><span class="e">🔄</span><span class="t">Reprog. <span class="badge" id="badgeRep" style="display:none">0</span></span></div>
+    <div class="tab" data-v="hist" role="button" tabindex="0" onclick="nav('hist')"><span class="e">🕐</span><span class="t">Historial</span></div>
   </div>
 
   <!-- overlays -->
@@ -439,7 +444,7 @@
     <div class="pin-card">
       <div class="pin-t">🔒 Clave de los casos</div>
       <div class="pin-sub">La misma clave del stock (Ecom). Se pide una sola vez en este celular.</div>
-      <input id="claveInput" class="pin-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="clave" style="letter-spacing:2px;font-size:20px" onkeydown="if(event.key==='Enter')claveSubmit()">
+      <input id="claveInput" aria-label="Clave de los casos" class="pin-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="clave" style="letter-spacing:2px;font-size:20px" onkeydown="if(event.key==='Enter')claveSubmit()">
       <div class="pin-err" id="claveErr"></div>
       <button class="save" id="claveBtn" onclick="claveSubmit()">Entrar</button>
     </div>
@@ -460,9 +465,9 @@
       <div id="nc-find">
         <button class="scanbig" onclick="abrirEscanerQR()">📷 Escanear etiqueta (QR o barras)</button>
         <div class="or">— o escribí el número —</div>
-        <div class="fld"><input id="nc-input" inputmode="numeric" placeholder="N° de venta / envío (o escaneá con el lector)…" onkeydown="if(event.key==='Enter'){event.preventDefault();ncBuscar();}"><button class="scanmini" onclick="ncBuscar()">🔍</button></div>
+        <div class="fld"><input id="nc-input" inputmode="numeric" placeholder="N° de venta / envío (o escaneá con el lector)…" onkeydown="if(event.key==='Enter'){event.preventDefault();ncBuscar();}"><button class="scanmini" aria-label="Buscar venta o envío" onclick="ncBuscar()">🔍</button></div>
         <div class="or">— o buscá por comprador —</div>
-        <div class="fld"><input id="nc-name" inputmode="text" placeholder="Usuario del comprador (aunque sea el principio)…" onkeydown="if(event.key==='Enter')ncBuscarNombre()"><button class="scanmini" onclick="ncBuscarNombre()">🔍</button></div>
+        <div class="fld"><input id="nc-name" inputmode="text" placeholder="Usuario del comprador (aunque sea el principio)…" onkeydown="if(event.key==='Enter')ncBuscarNombre()"><button class="scanmini" aria-label="Buscar comprador" onclick="ncBuscarNombre()">🔍</button></div>
         <div id="nc-name-res"></div>
         <div class="or">— o —</div>
         <button id="nc-manual-btn" class="save" style="background:var(--surface-2);color:var(--ink);border:1px solid var(--line)" onclick="ncManual()">✍️ Cargar caso manual (sin Mercado Libre)</button>
@@ -474,7 +479,7 @@
   <div class="ov sheet" id="search" onclick="if(event.target===this)closeSheet('search')">
     <div class="sheet-card">
       <div class="sheet-h">Buscar caso <span class="x" onclick="closeSheet('search')">✕</span></div>
-      <div class="fld"><input id="sr-input" inputmode="text" placeholder="N° de caso (ej: 45)… o comprador" oninput="searchGo()"><button class="scanmini" onclick="searchGo()">🔍</button></div>
+      <div class="fld"><input id="sr-input" inputmode="text" placeholder="N° de caso (ej: 45)… o comprador" oninput="searchGo()"><button class="scanmini" aria-label="Buscar caso" onclick="searchGo()">🔍</button></div>
       <div class="or" id="sr-hint">Útil cuando la etiqueta vino rota y no podés escanear.</div>
       <div id="sr-res"></div>
     </div>
@@ -894,13 +899,15 @@ async function fetchSnapshot(days=14){
 let _choferes={};
 async function _traerChoferes(){ if(!_esLog()&&!_claveStock()) return; if(_esLog()&&!_claveLog()) return; try{ const r=await fetch(GAS_RECLAMOS+'?action=get_choferes&dias=21',{headers:_hdrClave(),signal:_withTimeout(9000)}); const d=r.ok?await r.json():null; if(d&&d.choferes) _choferes=d.choferes; }catch(e){} }
 function _chofer(sh){ return sh&&_choferes[String(sh.id)]||null; }
+// el nº de envío se usa dentro de los botones: solo letras, números y guiones
+function _sidOk(x){ return /^[0-9A-Za-z-]{1,40}$/.test(String(x||'')); }
 async function fetchReclamos(){
   const w0=_recWrites;
   const [d]=await Promise.all([_gasReclamo({action:'get_reclamos'}), _traerChoferes()]);
   if(!d||!Array.isArray(d.records)) return _reclamosMap;   // sin respuesta / sin clave: no borrar lo que ya se ve
   if(_recWrites!==w0) return _reclamosMap;   // hubo un cambio mientras bajaba: esta lista es vieja (la próxima recarga trae todo)
   _reclamosMap=new Map();
-  (d&&d.records||[]).forEach(r=>{ if(r.shippingId) _reclamosMap.set(String(r.shippingId),r); });
+  (d&&d.records||[]).forEach(r=>{ if(_sidOk(r.shippingId)) _reclamosMap.set(String(r.shippingId),r); });
   return _reclamosMap;
 }
 
@@ -1231,7 +1238,7 @@ async function cargarTodo(){
   // ── 1. Mostrar caché guardada instantáneamente ──
   const csSnap=_lsGet(_LS_SNAP), csRec=_lsGet(_LS_REC);
   if(csSnap&&csSnap.envios){ _commitSnapshot(csSnap); }
-  if(Array.isArray(csRec)){ _reclamosMap=new Map(); csRec.forEach(r=>{ if(r.shippingId)_reclamosMap.set(String(r.shippingId),r); }); }
+  if(Array.isArray(csRec)){ _reclamosMap=new Map(); csRec.forEach(r=>{ if(_sidOk(r.shippingId))_reclamosMap.set(String(r.shippingId),r); }); }
   if(csSnap||csRec){ _renderTodo(); }   // los cierres automáticos NO con la caché (puede ser vieja): van al llegar lo del servidor
 
   // ── 2. Datos del servidor (barra visible mientras llegan) ──
@@ -1259,7 +1266,7 @@ function autoCerrarViejos(){
     if(r.estado!=='descontado')return;
     const d=diasCaso(r);                 // antigüedad del caso (lo que se ve como "X días")
     if(d==null||d<=15) return;
-    r.estado='cerrado';
+    r.estado='cerrado'; r.motivoCierre='auto15';
     const sid=String(r.shippingId); if(_autoCerrados.has(sid)) return; _autoCerrados.add(sid);
     _logEvento(sid,'🔒 Cerrado automático (+15 días descontado)','c-desc');
     if(ROL==='owner') _gasReclamo({action:'update_reclamo',shippingId:r.shippingId,estado:'cerrado',motivo:'auto15'}).catch(()=>{});
@@ -1368,7 +1375,7 @@ function actualizarBadges(){
   const br=document.getElementById('badgeRep');
   if(br){ if(nRep>0){ br.textContent=nRep>99?'99+':nRep; br.style.display=''; } else br.style.display='none'; }
   const rrc=document.getElementById('repCount'); if(rrc)rrc.innerHTML='<span class="n">'+nRep+'</span><span class="u">envíos</span>';
-  let nTar=0; if(ROL==='log'){ try{ nTar=_tareasGrupos().reduce((t,g)=>t+g.items.length,0); }catch(e){} }
+  let nTar=0; if(ROL==='log'){ try{ nTar=_tareasGrupos().filter(g=>g.k!=='desc').reduce((t,g)=>t+g.items.length,0); }catch(e){} }
   const bt=document.getElementById('badgeTar');
   if(bt){ if(nTar>0){ bt.textContent=nTar>99?'99+':nTar; bt.style.display=''; } else bt.style.display='none'; }
 }
@@ -1534,6 +1541,8 @@ function _geoLinea(items){
   const on=k=>_hoyGeo===k?' on':'', off=k=>(_hoyGeo&&_hoyGeo!==k)?' off':'';
   return `<div class="geo-line"><span class="geo-chip${on('caba')}${off('caba')}" onclick="setHoyGeo('caba')">🏙️ CABA <b>${g.caba}</b>${f(g.cabaFalta,g.caba)}</span><span class="geo-chip${on('prov')}${off('prov')}" onclick="setHoyGeo('prov')">🌳 Provincia <b>${g.prov}</b>${f(g.provFalta,g.prov)}</span></div>`;
 }
+// entrega que todavía se puede confirmar (si ya se descontó, solo queda traer el paquete)
+function _entPend(r){ return r.tipo==='entrega'&&!r.fechaDescontado; }
 function _esCE(r){ return r.tipo==='cambio'||r.tipo==='entrega'; }
 // Ya está en manos de logística (o logística confirmó la entrega): no es "para hacer"
 function _enCurso(r){ return r.estado==='en_deposito'||r.estado==='entregado_repartidor'||(r.tipo==='entrega'&&r.estado==='entregado'); }
@@ -1542,17 +1551,18 @@ function _enCurso(r){ return r.estado==='en_deposito'||r.estado==='entregado_rep
 function _tareasGrupos(){
   const act=[]; _reclamosMap.forEach(r=>{ if(esActivo(r)) act.push(r); });
   const orden=(a,b)=>{ const fa=_parseFechaFlexible(a.fechaAlta), fb=_parseFechaFlexible(b.fechaAlta); return (fb?fb.getTime():0)-(fa?fa.getTime():0); };   // más reciente primero
-  const tipo=t=>act.filter(r=>r.tipo===t&&!_enCurso(r)&&!_needRefund(r)).sort(orden);
+  const tipo=t=>act.filter(r=>r.tipo===t&&!_enCurso(r)&&!_needRefund(r)&&r.estado!=='descontado').sort(orden);
   const dias=_reprogGrupos(), owner=ROL==='owner';
   return [
     {k:'rep',    sec:'ml',  ico:'🚚', cls:'tc-amber', tit:'Sin entregar / reprogramados', que:'Mercado Libre todavía no los da por entregados. Tocá un día para ver cuáles.', items:dias.reduce((t,d)=>t.concat(d.items),[]), dias, card:_reprogCard},
     {k:'cancel', sec:'ml',  ico:'↩️', cls:'tc-red',   tit:'Cancelados', que:'Tienen que volver a Mikra. Cuando lo tengas, marcá "Recibí en logística".', items:tipo('driver_devolver'), card:resolverCard},
     {k:'entrega',sec:'qr',  ico:'📬', cls:'tc-cam',   tit:'Entregas sin QR', que:'Entregar al cliente y marcar "Confirmé entrega".', items:tipo('entrega'), card:_ceHoyCard},
     {k:'cambio', sec:'qr',  ico:'🔁', cls:'tc-cam',   tit:'Cambios sin QR', que:'Llevar el nuevo y retirar el cambio. Cuando lo tengas, marcá "Recibí en logística".', items:tipo('cambio'), card:_ceHoyCard},
+    {k:'desc',   sec:'desc', ico:'💸', cls:'tc-amber', tit: owner?'Descontados: si vuelven, se reembolsan':'Ya descontados: si los traés, se te reembolsan', que: owner?'Se le descontaron a la logística. Cuando vuelvan, pasan a REEMBOLSAR.':'Ya se te descontaron. Cuando lo tengas, marcá "Recibí en logística" y al llegar a Mikra se te devuelve la plata.', items:act.filter(r=>r.estado==='descontado').sort(orden), card:r=>_esCE(r)?_ceHoyCard(r):resolverCard(r)},
     {k:'enLog',  sec:'log', ico:'📦', cls:'tc-log',   tit: owner?'En logística: recibilos en Mikra':'Los tenés vos: traerlos a Mikra', que: owner?'Logística ya los tiene. Cuando lleguen, marcá "Recibí en Mikra".':'Ya los marcaste como recibidos. Falta traerlos a Mikra.', items:act.filter(r=>r.estado==='en_deposito'||r.estado==='entregado_repartidor').sort(orden), card:resolverCard},
   ];
 }
-const _TAR_SECS=[['ml','Mercado Libre'],['qr','Cargados a mano · sin QR'],['log','Ya los tenés']];
+const _TAR_SECS=[['ml','Mercado Libre'],['qr','Cargados a mano · sin QR'],['desc','Ya descontados'],['log','Ya los tenés']];
 function _tarDiaInfo(d){
   if(!d.fecha) return {t:'Sin fecha', s:'', cls:'d-pas'};
   const hoy=_hoyAR();
@@ -1563,6 +1573,7 @@ function _tarDiaInfo(d){
   return {t, s, cls:dif<0?'d-pas':(dif===0?'d-hoy':'d-fut')};
 }
 function _tarCnt(x){
+  if(x.k==='desc'){ const t=x.items.reduce((a,r)=>a+Math.abs(Number(r.valor)||0),0); return `<div class="tar-cnt"><span class="tar-n">${x.items.length}</span><span class="tar-venc" style="color:var(--amber)">${fmtMoney(t)}</span></div>`; }
   const v=x.items.filter(it=>it&&it.fechaEstimada&&_ceVencido(it)).length;
   return `<div class="tar-cnt"><span class="tar-n">${x.items.length}</span>${v?`<span class="tar-venc">${v} atrasado${v>1?'s':''}</span>`:''}</div>`;
 }
@@ -1574,7 +1585,7 @@ function renderTareas(){
   let html='';
   _TAR_SECS.forEach(([sec,nombre])=>{
     const gs=G.filter(x=>x.sec===sec&&x.items.length);
-    if(!gs.length){ if(sec!=='log') html+=`<div class="tar-sec">${nombre}<span class="ln"></span></div><div class="tar-vacio">✓ Nada pendiente</div>`; return; }
+    if(!gs.length){ if(sec!=='log'&&sec!=='desc') html+=`<div class="tar-sec">${nombre}<span class="ln"></span></div><div class="tar-vacio">✓ Nada pendiente</div>`; return; }
     html+=`<div class="tar-sec">${nombre}<span class="ln"></span></div>`;
     gs.forEach(x=>{
       if(x.dias){
@@ -1738,10 +1749,10 @@ function _ceHoyCard(r){
     btn=cam
       ?('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'recibido\',\'Recibido en Mikra\')">📥 Recibí en Mikra</button>')
       :('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'cerrado\',\'Entrega verificada\')">✅ Confirmar entrega</button>');
-  }else if(_needRefund(r)||r.estado===(cam?'en_deposito':'entregado')){
+  }else if(_needRefund(r)||r.estado===(_entPend(r)?'entregado':'en_deposito')){
     btn='';   // ya lo marcó (o ya volvió a Mikra): no se ofrece de nuevo
   }else{
-    btn=cam
+    btn=!_entPend(r)
       ?('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'en_deposito\',\'Recibido en logística\')">📥 Recibí en logística</button>')
       :('<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'entregado\',\'Entrega confirmada por logística\')">✅ Confirmé entrega</button>');
   }
@@ -1870,6 +1881,13 @@ function _diaDesde(r){
   const f=_parseFechaFlexible(r.fechaAlta); return f?_diaAR(f):null; }
 function diasCaso(r){ const f=_diaDesde(r); if(!f)return null; return Math.round((_hoyAR().getTime()-f.getTime())/86400000); }
 function diasChip(r){ const d=diasCaso(r); if(d!=null&&d<0&&r.fechaDesde) return `<span class="pk-dias">📅 ${esc(String(r.fechaDesde).slice(0,5))}</span>`; if(d==null||d<0)return ''; const txt=d===0?'hoy':(d===1?'ayer':d+' días'); let st=''; if(d>15)st='color:var(--devolver);font-weight:800'; else if(d>=10)st='color:var(--amber);font-weight:800'; return `<span class="pk-dias" style="${st}">${txt}</span>`; }
+// Descontado que YA volvió después del descuento y se cerró a mano ("Reembolsé y cerrar") → no se reembolsa de nuevo.
+// (auto15 = se cerró solo sin volver: ese sí se reembolsa si aparece)
+function _yaReembolsado(r){
+  if(!r||!r.fechaDescontado||r.motivoCierre==='auto15'||!(r.estado==='cerrado'||r.estado==='archivado')) return false;
+  const d=_parseFechaFlexible(r.fechaDescontado), v=_parseFechaFlexible(r.fechaRecibido)||_parseFechaFlexible(r.fechaEntregado);
+  return !!(v&&(!d||v.getTime()>=d.getTime()));
+}
 function _needRefund(r){ return (r.estado==='recibido'||r.estado==='entregado')&&r.fechaDescontado; }
 // filtro rápido de Hoy (por estado de envío)
 let _hoyFilter=null;
@@ -1895,7 +1913,9 @@ function setResFilter(f){ _resFilter=f; renderResolver(); }
 // ── Buscador de A resolver: busca por artículo (lo que se compró), zona, nº de caso, comprador o notas ──
 let _resQ='';
 const _resArtCache=new Map();   // sid → texto de artículos de casos que no están en el snapshot (se traen de ML)
-try{ const c=JSON.parse(localStorage.getItem('mikra_res_art')||'{}'); Object.keys(c).forEach(k=>_resArtCache.set(k,c[k])); }catch(e){}
+try{ localStorage.removeItem('mikra_res_art'); const c=JSON.parse(localStorage.getItem('mikra_res_art2')||'{}'); Object.keys(c).forEach(k=>_resArtCache.set(k,c[k])); }catch(e){}
+const _resArtNo={};   // sid → cuándo se preguntó y no tenía artículos (no se repite por 3 días)
+try{ const n=JSON.parse(localStorage.getItem('mikra_res_art_no')||'{}'), lim=Date.now()-3*86400000; Object.keys(n).forEach(k=>{ if(n[k]>lim){ _resArtNo[k]=n[k]; if(!_resArtCache.has(k)) _resArtCache.set(k,[]); } }); }catch(e){}
 function _norm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
 // Lista corta de lo que tiene el paquete: "Calza Oxford · Negro · M ×2"
 function _artsDe(orders){
@@ -1992,16 +2012,22 @@ async function _resCompletarArticulos(){
   for(let i=0;i<faltan.length;i+=3){
     await Promise.all(faltan.slice(i,i+3).map(async r=>{
       const sid=String(r.shippingId);
-      try{ const ml=await _fetchEnvioML(sid); let ords=ml&&ml.order&&ml.order.id?[ml.order]:[];
+      try{ const ml=await _fetchEnvioML(sid); let ords=ml&&ml.order&&ml.order.id?[ml.order]:[]; let cta=ml&&CUENTAS.find(c=>c.nombre===ml.cuentaNombre)||null;
         // el envío a veces se lee con la otra cuenta: probar la orden en cada una
         const oid=(ml&&ml.shipping&&ml.shipping.order_id)||r.orderId;
-        if(!ords.length&&oid){ for(const c of CUENTAS){ const t=await _token(c); if(!t) continue; const o=await _mlGet(c,t,'/api/orders/'+oid); if(o&&o.id){ ords=[o]; break; } } }
+        if(!ords.length&&oid){ for(const c of CUENTAS){ const t=await _token(c); if(!t) continue; const o=await _mlGet(c,t,'/api/orders/'+oid); if(o&&o.id){ ords=[o]; cta=c; break; } } }
+        // carrito con varias ventas en el mismo envío: traer todas
+        const pkId=ords[0]&&ords[0].pack_id;
+        if(pkId&&cta){ const t=await _token(cta), pk=t&&await _mlGet(cta,t,'/api/packs/'+pkId);
+          for(const po of ((pk&&pk.orders)||[])){ if(String(po.id)===String(ords[0].id)) continue; const o2=await _mlGet(cta,t,'/api/orders/'+po.id); if(o2&&o2.id) ords.push(o2); } }
         _resArtCache.set(sid,_artsDe(ords));
       }catch(e){ _resArtCache.set(sid,[]); }
     }));
     if(i%15===12) _resPintarLista();   // ir mostrando lo que ya encontró
   }
-  try{ const o={}; _resArtCache.forEach((v,k)=>{ if(v&&v.length) o[k]=v; }); localStorage.setItem('mikra_res_art',JSON.stringify(o)); }catch(e){}
+  try{ const o={}, hayTk=faltan.length&&(await Promise.all(CUENTAS.map(c=>_token(c)))).some(Boolean);
+    _resArtCache.forEach((v,k)=>{ if(v&&v.length) o[k]=v; else if(hayTk&&!_resArtNo[k]) _resArtNo[k]=Date.now(); });
+    localStorage.setItem('mikra_res_art2',JSON.stringify(o)); localStorage.setItem('mikra_res_art_no',JSON.stringify(_resArtNo)); }catch(e){}
   _resTrayendo=false; _resPintarLista();
 }   // modo select se mantiene al cambiar filtro
 // selección masiva + copiado a Excel + acciones masivas (descontar, reembolsar, marcar recibido).
@@ -2077,8 +2103,8 @@ function renderResolver(){
       +'<button class="newbtn" style="margin:0;flex:0 0 auto;width:auto;white-space:nowrap;background:'+(_selMode?'var(--accent)':'var(--surface-2)')+';border-color:var(--line);color:'+(_selMode?'#fff':'var(--ink-2)')+'" onclick="toggleSel()">'+(_selMode?'✕ Salir':'☑️ Seleccionar')+'</button>'
       +'</div>';
   }
-  html+='<div class="filt">'+visFilters.map(([k,l])=>`<div class="fchip ${_resFilter===k?'on':''}" onclick="setResFilter('${k}')">${l}</div>`).join('')+'</div>';
-  html+=`<div class="rq"><span class="rq-i">🔍</span><input id="res-q" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar: calza oxford, zona, #caso…" value="${esc(_resQ)}" oninput="resBuscar(this.value)" autocomplete="off"><button class="rq-x" onclick="resBorrar()" style="${_resQ?'':'display:none'}">✕</button></div>`;
+  html+='<div class="filt">'+visFilters.map(([k,l])=>`<div class="fchip ${_resFilter===k?'on':''}" role="button" tabindex="0" onclick="setResFilter('${k}')">${l}</div>`).join('')+'</div>';
+  html+=`<div class="rq"><span class="rq-i">🔍</span><input id="res-q" aria-label="Buscar casos" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar: calza oxford, zona, #caso…" value="${esc(_resQ)}" oninput="resBuscar(this.value)" autocomplete="off"><button class="rq-x" onclick="resBorrar()" style="${_resQ?'':'display:none'}">✕</button></div>`;
   if(_selMode&&puedeSel){
     const nSel=_selSet.size;
     const visSel=items.filter(r=>_selSet.has(String(r.shippingId))).length;
@@ -2193,13 +2219,15 @@ function resolverCard(r){
   const _chN=r.chofer||(_choferes[sid]&&_choferes[sid].chofer)||'';
   const choferLine=_chN?'<div class="info">🏍️ '+esc(_chN)+'</div>':'';
   const ordenLine = ROL==='owner'&&r.orderId ? `<div class="info"><a href="https://vendedores.mercadolibre.com.ar/ventas/${esc(r.orderId)}/detalle" target="_blank" style="color:var(--accent);font-weight:750;font-size:12.5px;text-decoration:none">🔗 #${esc(r.orderId)}</a></div>` : '';
-  let btns='<button class="abtn ab-blue" onclick="verTimeline(\''+sid+'\')">🔍 Historial</button>';
-  btns+='<button class="abtn ab-blue" onclick="ubicacionCaso(\''+sid+'\')">📍 Ubicación</button>';
-  btns+=_btnsDuenoCaso(r);
-  if(ROL==='log') btns+='<button class="abtn ab-amber" onclick="reclamar(\''+sid+'\')">📣 Reclamar</button>';
+  // consulta (no cambian nada) → van en la fila de abajo; las acciones que deciden van primero
+  let info='<button class="abtn ab-blue" onclick="verTimeline(\''+sid+'\')">🔍 Historial</button>';
+  info+='<button class="abtn ab-blue" onclick="ubicacionCaso(\''+sid+'\')">📍 Ubicación</button>';
+  info+=_btnsDuenoCaso(r);
+  if(ROL==='log') info+='<button class="abtn ab-amber" onclick="reclamar(\''+sid+'\')">📣 Reclamar</button>';
+  let btns='';
   if(ROL==='log'&&!needRefund){
-    if(r.estado===(r.tipo==='entrega'?'entregado':'en_deposito')){ /* ya lo marcó: no se ofrece de nuevo */ }
-    else if(r.tipo==='entrega'){
+    if(r.estado===(_entPend(r)?'entregado':'en_deposito')){ /* ya lo marcó: no se ofrece de nuevo */ }
+    else if(_entPend(r)){
       btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'entregado\',\'Entrega confirmada por logística\')">✅ Confirmé entrega</button>';
     }else{
       btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'en_deposito\',\'Recibido en logística\')">📥 Recibí en logística</button>';
@@ -2210,6 +2238,7 @@ function resolverCard(r){
   }else if(r.fechaDescontado&&r.estado!=='descontado'){
     // ya descontado y la logística lo tiene (o lo reabrió al escanearlo): al llegar → REEMBOLSAR. Nunca "Descontar" otra vez
     btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'recibido\',\'Volvió a Mikra · a reembolsar\')">📥 Volvió a Mikra (reembolsar)</button>';
+    btns+='<button class="abtn ab-grey" onclick="accion(\''+sid+'\',\'archivado\',\'Archivado\')">🗃️ Archivar</button>';
   }else if(r.estado==='descontado'){
     btns+='<button class="abtn ab-green" onclick="accion(\''+sid+'\',\'recibido\',\'Volvió a Mikra\')">📥 Volvió a Mikra</button>';
     btns+='<button class="abtn ab-grey" onclick="accion(\''+sid+'\',\'cerrado\',\'Caso cerrado\')">🔒 Cerrar</button>';
@@ -2227,7 +2256,9 @@ function resolverCard(r){
   const cuentaDot = r.cuenta ? `<span class="pk-dot" title="${esc(r.cuenta)}" style="background:${r.cuenta==='Mikra'?'var(--desc)':'var(--logistica)'}"></span>` : '';
   // Valor + días chiquitos en la línea de sub. Sin nombre de comprador, sin línea de estado
   // en el preview: eso va al desplegar. Zona en grande, todo el ancho.
-  const valTxt = r.valor?'<span class="pk-money" onclick="event.stopPropagation();copiarCaso(\''+sid+'\')" title="Copiar para Excel">$'+fmtMoney(r.valor).replace(/^\$/,'')+'</span>':'';
+  const valTxt = !r.valor?'':(ROL==='owner'
+    ? '<span class="pk-money" onclick="event.stopPropagation();copiarCaso(\''+sid+'\')" title="Copiar para Excel">$'+fmtMoney(r.valor).replace(/^\$/,'')+'</span>'
+    : '<span class="pk-money-v">$'+fmtMoney(r.valor).replace(/^\$/,'')+'</span>');
   const diasTxt = dias.replace(/<[^>]+>/g,'').trim();  // texto plano de días
   const diasCls = /rojo|dev/i.test(dias) ? 'c-red' : (/amber/i.test(dias) ? 'c-amber' : 'c-mut');
   // Sub-línea SIN días (los días van a pk-right para quedar alineados en todas las cards)
@@ -2249,7 +2280,7 @@ function resolverCard(r){
       ${dirLine}
       ${choferLine}
       <div class="info">👤 ${esc(r.comprador||'—')}${r.cuenta?' · '+esc(r.cuenta):''} · ${esc(tipoTxt)}</div>
-      <div class="pk-btns">${btns}</div>
+      ${btns?`<div class="pk-btns">${btns}</div>`:''}<div class="pk-btns${btns?' pk-btns2':''}">${info}</div>
     </div></div>`;
 }
 
@@ -2309,6 +2340,29 @@ function feedClusters(evs){
   });
   return clusters.sort((a,b)=>b.tsMax-a.tsMax);
 }
+function _agruparAutoCierres(clusters){
+  const out=[], grupos=new Map();
+  clusters.forEach(c=>{
+    const ev=c.events[0];
+    if(c.events.length===1&&ev.tipo==='cerrado'&&/autom[aá]tico/i.test(ev.label)){
+      const k=ev.label+'|'+Math.floor(ev.ts/3600000);
+      let g=grupos.get(k); if(!g){ g={auto:true,label:ev.label,tsMax:c.tsMax,items:[]}; grupos.set(k,g); out.push(g); }
+      g.items.push(c); return;
+    }
+    out.push(c);
+  });
+  return out.map(g=>(g.auto&&g.items.length<2)?g.items[0]:g);
+}
+function feedCardAuto(g){
+  const tot=g.items.reduce((t,c)=>t+Math.abs(Number(c.valor)||0),0);
+  return `<div class="pk s-desc"><div class="pk-row" onclick="this.parentElement.classList.toggle('open')">
+    <span class="pk-ic ic-desc">🔒</span>
+    <div class="pk-main"><div class="pk-zona"><span class="z">${g.items.length} casos se cerraron solos</span> <span class="pk-fecha">${_fmtTs(g.tsMax)}</span></div>
+      <div class="pk-sub">${esc(g.label)} · ${fmtMoney(tot)}</div>
+      <div class="fmov l-desc">Tocá para ver cuáles</div></div>
+    <span class="chev">›</span></div>
+    <div class="pk-det">${g.items.map(c=>`<div class="fmov" style="cursor:pointer" onclick="verTimeline('${esc(c.sid)}')">🔒 ${esc(c.id)} · ${esc(c.zona)}<span class="fmhora">${fmtMoney(c.valor)}</span></div>`).join('')}</div></div>`;
+}
 function feedCard(c){
   const mTop=_FEED_META[c.events[0].tipo]||_FEED_META.otro;
   const val=c.valor?` · <b class="${c.events.some(e=>e.tipo==='descontado')?'tach':''}">${fmtMoney(c.valor)}</b>`:'';
@@ -2320,6 +2374,8 @@ function feedCard(c){
       ${movs}</div>
     <span class="chev">›</span></div></div>`;
 }
+// Enter / espacio sobre un elemento con role=button (pestañas, filtros) = tocarlo
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.matches&&e.target.matches('[role=button]:not(button)')){ e.preventDefault(); e.target.click(); } });
 function setHistFilter(f){ _histFilter=f; _histMore=false; renderHistorial(); }
 // ── Resumen de lo que volvió hoy a Mikra (para mandar por WhatsApp) ──
 // Por cada paquete: zona, nº de caso, valor y si hay que reembolsarlo (solo si antes se había descontado).
@@ -2606,7 +2662,7 @@ function renderHistorial(){
   });
   if(!visFilters.some(([k])=>k===_histFilter)) _histFilter='todos';
   let evs=evsInWin.filter(ev=>_histFilter==='todos'?true:_histFilter==='hoy'?esMismoDia(new Date(ev.ts),hoy):ev.tipo===_histFilter);
-  let html='<div class="filt">'+visFilters.map(([k,l])=>`<div class="fchip ${_histFilter===k?'on':''}" onclick="setHistFilter('${k}')">${l}</div>`).join('')+'</div>';
+  let html='<div class="filt">'+visFilters.map(([k,l])=>`<div class="fchip ${_histFilter===k?'on':''}" role="button" tabindex="0" onclick="setHistFilter('${k}')">${l}</div>`).join('')+'</div>';
   let RS=null; try{ RS=_resumenDia(); }catch(e){}
   const nDesc=_descontadosHoy().length;
   const hayRes=RS&&(RS.reemb.length||RS.sin.length||RS.descN||RS.pend.length);
@@ -2618,7 +2674,7 @@ function renderHistorial(){
   }
   const clusters=feedClusters(evs);
   if(!clusters.length){ cont.innerHTML=html+'<div class="empty">Sin movimientos en este filtro.</div>'; return; }
-  html+=clusters.map(feedCard).join('');
+  html+=_agruparAutoCierres(clusters).map(c=>c.auto?feedCardAuto(c):feedCard(c)).join('');
   if(!_histMore&&allEvs.length>evsInWin.length)
     html+=`<div style="text-align:center;padding:16px 0 8px"><span class="fchip" onclick="_histMore=true;renderHistorial()" style="cursor:pointer">⬇️ Cargar más</span></div>`;
   cont.innerHTML=html;
@@ -2916,7 +2972,7 @@ function verTimeline(sid){
   html += evs.length ? evs.map(ev=>{ const pre=(_ct && ev.ts && ev.ts<_ct); const dot=pre?'c-gray':ev.dot; return `<div class="utl-item" style="${pre?'opacity:.6':''}"><div class="utl-dot ${dot}"></div><div class="utl-b"><div class="utl-label"${pre?' style="color:var(--ink-3);font-weight:600"':''}>${esc(ev.label)}${pre?' <span style="font-size:10px;color:var(--ink-3)">· envío original</span>':''}</div><div class="utl-dt t-muted">${ev.dtStr}</div></div></div>`; }).join('') : '<div class="empty">Sin historial disponible.</div>';
   if(ROL==='owner' && rec && !esActivo(rec)){
     // Descontado y cerrado (p.ej. solo a los 15 días) que NUNCA volvió: si ahora llegó → pasa a REEMBOLSAR
-    const volvioDescontado=(rec.estado==='cerrado'||rec.estado==='archivado')&&rec.fechaDescontado&&!rec.fechaRecibido&&!rec.fechaEntregado;
+    const volvioDescontado=(rec.estado==='cerrado'||rec.estado==='archivado')&&rec.fechaDescontado&&!_yaReembolsado(rec);
     html+=`<div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">`
       +(volvioDescontado?`<button class="abtn ab-green" style="width:100%;text-align:center" onclick="closeSheet('timeline');accion('${esc(sid)}','recibido','Volvió a Mikra · a reembolsar')">📥 Llegó a Mikra → 💵 reembolsar</button>`
         +`<div style="font-size:12px;color:var(--ink-3);text-align:center;margin-top:-2px">Se había descontado: pasa a A resolver como REEMBOLSAR</div>`:'')
@@ -2991,7 +3047,7 @@ function _guardarRol(){ try{ localStorage.setItem('_v2_rol',ROL); }catch(e){} }
 // Login: PIN una sola vez → define el rol y queda guardado hasta cerrar sesión
 // PIN → dueño (se compara acá) o logística (lo comprueba la nube; queda guardado en el celu y no se vuelve a pedir)
 function _entrarConPin(v, otraVez, msgOk){
-  if(v===_PIN_OWNER){ ROL='owner'; _guardarRol(); aplicarRol(); renderHoy(); toast(msgOk?'👑 Modo Dueño':'👑 Dueño'); if(!_reclamosMap.size) cargarTodo(); return; }
+  if(v===_PIN_OWNER){ ROL='owner'; _guardarRol(); aplicarRol(); renderHoy(); toast(msgOk?'👑 Modo Dueño':'👑 Dueño'); cargarTodo(); return; }
   if(!v){ otraVez('PIN incorrecto'); return; }
   toast('⏳ Comprobando el PIN…');
   _verificarPinLog(v).then(r=>{
@@ -3271,9 +3327,9 @@ async function _ncBuscarCore(){
             : (exist.fechaDescontado
                 ? `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','recibido','Volvió a Mikra · a reembolsar')">📥 Volvió a Mikra (reembolsar)</button>`
                 : `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','recibido','Recibido en Mikra')">📥 Recibí en Mikra (cerrar caso)</button>`))
-        : (_needRefund(exist)||exist.estado===(exist.tipo==='entrega'?'entregado':'en_deposito')
+        : (_needRefund(exist)||exist.estado===(_entPend(exist)?'entregado':'en_deposito')
             ? `<div class="info" style="margin-top:10px;text-align:center">✓ Ya está marcado${exist.estado==='en_deposito'?' como recibido en logística':exist.estado==='entregado'?' como entregado':' (volvió a Mikra)'}</div>`
-            : exist.tipo==='entrega'
+            : _entPend(exist)
             ? `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','entregado','Entrega confirmada por logística')">✅ Confirmé entrega</button>`
             : `<button class="save" onclick="closeSheet('newcase');accion('${esc(String(sh.id))}','en_deposito','Recibido en logística')">📥 Recibí en logística</button>`)
       }
@@ -3285,7 +3341,14 @@ async function _ncBuscarCore(){
     const sidE=esc(String(sh.id)); const _fd0=_parseFechaFlexible(exist.fechaDescontado), fd=_fd0&&_arWall(_fd0);
     const fdTxt=fd?(' el '+fd.getDate()+'/'+(fd.getMonth()+1)):'';
     const verBtn=`<button class="save" style="margin-top:8px;background:var(--surface-2);color:var(--ink);border:1px solid var(--line)" onclick="closeSheet('newcase');verTimeline('${sidE}')">🔍 Ver el caso</button>`;
-    if(exist.fechaDescontado){
+    if(_yaReembolsado(exist)){
+      const _fc0=_parseFechaFlexible(exist.fechaCerrado), fc=_fc0&&_arWall(_fc0), arch=exist.estado==='archivado';
+      done.innerHTML=`<div class="found"><div class="found-h" style="color:var(--ok)">✅ Este paquete ya volvió${arch?'':' y ya se reembolsó'+(fc?' el '+fc.getDate()+'/'+(fc.getMonth()+1):'')}</div>
+        <div class="found-r"><span>${esc(exist.id)} · ${tt}</span><b>${vistaReclamo(exist).st[0]}</b></div>
+        <div class="found-r"><span>Qué hacer</span><b>${arch?'Está archivado: si falta algo, abrí el caso':'Nada: no hay que reembolsarlo de nuevo'}</b></div></div>
+        ${pedBox}
+        ${verBtn}`;
+    } else if(exist.fechaDescontado){
       // Se había DESCONTADO (y el caso se cerró solo a los 15 días). El paquete volvió → hay que reembolsar.
       done.innerHTML=`<div class="found" style="border-color:color-mix(in srgb,var(--ok) 45%,transparent)"><div class="found-h" style="color:var(--ok)">💵 Este paquete se había descontado${fdTxt} · volvió</div>
         <div class="found-r"><span>${esc(exist.id)} · ${tt}</span><b>${vistaReclamo(exist).st[0]}</b></div>
@@ -3881,7 +3944,8 @@ window.addEventListener('online',_siHaceFalta);
     return ptrEl;
   }
   document.addEventListener('touchstart',e=>{
-    if(!e.touches||e.touches.length!==1) return;
+    if(!e.touches||e.touches.length!==1){ active=false; return; }   // dos dedos = agrandar: no es deslizar
+    if(window.visualViewport&&visualViewport.scale>1.05){ active=false; return; }   // agrandada: mover la pantalla no cambia de día ni refresca
     // ignorar si el gesto empieza dentro de un modal / sheet / mapa
     const t=e.target; if(t.closest('.ov')||t.closest('#mapModal')) return;
     // deslizar-para-actualizar se puede empezar en cualquier lado (incluso sobre una tarjeta);
