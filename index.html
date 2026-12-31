@@ -916,10 +916,19 @@ let _snap=null, _shipById=new Map(), _reclamosMap=new Map();
 function _commitSnapshot(d){ _snap=d; _shipById=new Map(); (d.envios||[]).forEach(e=>{ const sh=e.shipping; if(sh&&sh.id!=null) _shipById.set(String(sh.id),e); }); }
 // Solo DESCARGA. No toca _snap: el que llama decide si reemplaza o mergea. (Antes commiteaba
 // adentro y el merge posterior se hacía contra el snapshot ya pisado → se perdían envíos.)
+// ¿Ya puso el PIN? Sin PIN no se baja ni se muestra nada (ni lo guardado en el celu)
+function _adentro(){ let g=''; try{ g=localStorage.getItem('_v2_rol')||''; }catch(e){} return g==='owner'||(g==='log'&&!!_claveLog()); }
+function _vaciarPantalla(){
+  _fgLoadId++; _datosFrescos=false; _snap=null; _shipById=new Map(); _reclamosMap=new Map(); _choferes={};
+  document.querySelectorAll('.view').forEach(v=>{ v.innerHTML=''; });
+}
 async function fetchSnapshot(days=14){
+  if(!_adentro()) throw new Error('falta el PIN');
   const r=await fetch(SNAPSHOT_URL+'?action=get_snapshot&days='+days,{signal:_withTimeout(30000)});
   if(!r.ok) throw new Error('HTTP '+r.status);
-  return r.json();
+  const d=await r.json();
+  if(!_adentro()) throw new Error('falta el PIN');   // cerró sesión mientras bajaba
+  return d;
 }
 // Transportista + aviso oficial de ML por envío: {sid:{chofer, aviso, avisoSub, eventos:[{l,tipo,reg:[]}]}}
 let _choferes={};
@@ -1286,6 +1295,7 @@ function _guardarSnapCache(s){
 }
 
 async function cargarTodo(){
+  if(!_adentro()){ _vaciarPantalla(); return; }   // se llama de nuevo al entrar con el PIN
   const myId=++_fgLoadId;
   if(ROL==='owner') sincronizarCatalogoBg();   // catálogo + imágenes para el bloque "Pedido" (solo dueño)
 
@@ -3182,6 +3192,7 @@ function iniciarLogin(){
 function _pedirPinLog(motivo){
   if(!_esLog()) return;
   const pin=document.getElementById('pin'); if(pin&&pin.classList.contains('on')) return;
+  if(!_adentro()) _vaciarPantalla();
   pedirPin(motivo||'Ingresá tu PIN', 'Se pide una sola vez en este celu', function check(v){
     if(v===_PIN_OWNER){ _entrarConPin(v, ()=>{}); return; }
     toast('⏳ Comprobando el PIN…');
@@ -3196,7 +3207,7 @@ function arrancar(){
   if(saved==='owner'||saved==='log'){ ROL=saved; aplicarRol(); if(ROL==='log'&&!_claveLog()) _pedirPinLog(); }
   else iniciarLogin();
 }
-function cerrarSesion(){ try{ localStorage.removeItem('_v2_rol'); }catch(e){} _setClaveLog(''); ROL='log'; closeSheet('menu'); iniciarLogin(); }
+function cerrarSesion(){ try{ localStorage.removeItem('_v2_rol'); }catch(e){} _setClaveLog(''); try{ localStorage.removeItem(_LS_SNAP); localStorage.removeItem(_LS_REC); }catch(e){} _vaciarPantalla(); ROL='log'; closeSheet('menu'); iniciarLogin(); }
 
 /* ══════════════════════════════════════════════════════════════════
    SHEETS genéricas
@@ -3995,7 +4006,7 @@ cargarTodo();
   const sid=(new URLSearchParams(location.search).get('envio')||'').replace(/\D/g,''); if(!sid) return;
   try{ history.replaceState(null,'',location.pathname); }catch(e){}       // recargar no lo vuelve a abrir
   const espera=async(fn,ms)=>{ const t0=Date.now(); while(!fn()&&Date.now()-t0<ms) await new Promise(r=>setTimeout(r,200)); return fn(); };
-  await espera(()=>!document.getElementById('pin').classList.contains('on'),600000);   // primero el PIN, si lo pide
+  await espera(()=>_adentro()&&!document.getElementById('pin').classList.contains('on'),600000); if(!_adentro()) return;   // primero el PIN, si lo pide
   const esta=()=>_shipById.has(sid)||_reclamosMap.has(sid);
   if(!esta()) await espera(()=>esta()||_datosFrescos,15000);                         // los datos del servidor
   if(!esta()){
