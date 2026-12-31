@@ -2154,7 +2154,7 @@ function _accionMasivaGen(estado,label,warning){
     if(_masivaCorriendo) return; _masivaCorriendo=true;
     let ok=0; const fallaron=[];
     try{
-      await Promise.all(ids.map(sid=>{ if(!_reclamosMap.get(String(sid)))return Promise.resolve(); return _gasReclamo({action:'update_reclamo',shippingId:sid,estado}).then(res=>{
+      await Promise.all(ids.map(sid=>{ const rc=_reclamosMap.get(String(sid)); if(!rc||(estado==='archivado'&&_faltaReembolsar(rc)))return Promise.resolve(); return _gasReclamo({action:'update_reclamo',shippingId:sid,estado}).then(res=>{
         if(res&&res.ok){ _marcarLocal(_reclamosMap.get(String(sid)), estado); _logDeAccion(sid,estado,label); ok++; } else fallaron.push(String(sid)); }); }));
     } finally { _masivaCorriendo=false; }
     _selSet.clear();
@@ -2185,7 +2185,11 @@ function selReembolsar(){
 function selRecibir(){
   if(!_sacarDeSel(r=>r.estado==='recibido'||r.estado==='entregado','Todos los marcados ya estaban recibidos','que ya estaban recibidos')) return;
   _accionMasivaGen('recibido','Marcar como recibido en Mikra',''); }
-function selArchivar(){ _accionMasivaGen('archivado','Archivar',''); }
+// Descontado y el paquete ya apareció (en logística o en Mikra): falta devolver la plata → no se archiva en grupo
+function _faltaReembolsar(r){ return !!(r&&r.fechaDescontado&&(r.estado==='en_deposito'||r.estado==='recibido'||r.estado==='entregado')); }
+function selArchivar(){
+  if(!_sacarDeSel(_faltaReembolsar,'No se archivan: primero hay que reembolsarlos','que falta reembolsar')) return;
+  _accionMasivaGen('archivado','Archivar',''); }
 function renderResolver(){
   const cont=document.getElementById('v-res');
   const FILTERS = ROL==='log'?LOG_FILTERS:RES_FILTERS;
