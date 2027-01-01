@@ -575,7 +575,7 @@
     .via button{display:flex;align-items:baseline;gap:7px;font-size:14px;padding:9px 11px;min-width:0}.via b{font-size:20px}.tit{font-size:18px}.tit small{display:inline}.barra .segu+.segu{margin-top:-1px}}
   .soloanc{display:none}@media(min-width:1180px){.soloanc{display:block}}
   .enc{padding-right:34px}.zn tr.ab .pl{background:var(--surface)}
-  @media(min-width:900px) and (max-width:1080px){.marca,.top .tx{display:none}.tab{padding:8px 9px}.top{gap:8px 6px}}
+  @media(min-width:900px) and (max-width:1179px){.marca,.top .tx{display:none}.tab{padding:8px 9px}.top{gap:8px 6px}}
   /* celular: arriba lo mínimo (01-01-2027) */
   .rg small.cho1{color:var(--ink-2);font-weight:600}
   @media(min-width:900px){.cel{display:none!important}}
@@ -587,6 +587,7 @@
     .linkb.cel{padding:6px 11px;font-size:14px;white-space:nowrap}.linkb.cel .i{margin:0}.linkb.cel[aria-expanded=true]{background:var(--su);border-color:var(--accent);color:var(--accent)}
     .ce-head{padding:8px 13px;margin-bottom:9px}}
   .quieto .pk-row{cursor:default}.quieto .pk-row:hover{background:none}
+  .rg small.afr{color:var(--devolver);font-weight:700}.gh.toca{cursor:pointer}.gx{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;margin:2px 2px 10px}.gx h2{font-size:18px;margin:0;font-weight:700}.gx span{flex-basis:100%;color:var(--ink-3);font-size:14px}
 </style>
 </head>
 <body>
@@ -1115,9 +1116,13 @@ function _vaciarPantalla(){
 }
 async function fetchSnapshot(days=14){
   if(!_adentro()) throw new Error('falta el PIN');
+  // aparte, los que siguen sin entregarse aunque hayan salido hace más de `days` días (snap_dia trae todo lo que está en vuelo)
+  const viejos=fetch(SNAPSHOT_URL+'?action=snap_dia&date=2000-01-01',{signal:_withTimeout(12000)}).then(x=>x.ok?x.json():null).catch(()=>null);
   const r=await fetch(SNAPSHOT_URL+'?action=get_snapshot&days='+days,{signal:_withTimeout(30000)});
   if(!r.ok) throw new Error('HTTP '+r.status);
-  const d=await r.json();
+  const d=await r.json(), v=await viejos;
+  if(v&&Array.isArray(v.envios)&&Array.isArray(d.envios)){ const ya=new Set(d.envios.map(e=>String(e.shipping&&e.shipping.id)));
+    v.envios.forEach(e=>{ const sh=e.shipping; if(sh&&sh.status==='shipped'&&Date.now()-new Date((sh.status_history||{}).date_shipped||0)<SIN_ENTREGAR_DIAS*86400000&&!ya.has(String(sh.id))) d.envios.push(e); }); }
   if(!_adentro()) throw new Error('falta el PIN');   // cerró sesión mientras bajaba
   return d;
 }
@@ -1645,7 +1650,7 @@ function actualizarBadges(){
    reprogramado por comprador/ML…) y (2) los que SALIERON A REPARTIR un día
    anterior y todavía no se entregaron. Agrupados por fecha de entrega.
 ══════════════════════════════════════════════════════════════════ */
-const SIN_ENTREGAR_DIAS=7;
+const SIN_ENTREGAR_DIAS=60;   // antes 7: los más viejos desaparecían de la lista sin haberse entregado (01-01-2027)
 // Salió a repartir con entrega comprometida para un día ANTERIOR a hoy (hasta 7 días) y
 // sigue sin entregarse ni cancelarse. Los de hoy todavía están a tiempo (salen en Hoy).
 function _esSinEntregar(sh){
@@ -1679,11 +1684,11 @@ function reprogItems(){
 // 1) estimated_delivery_time.date del shipping_option (nueva fecha post-rescheduleo)
 // 2) estimated_delivery_limit.date
 // 3) date_first_visit (día del intento fallido, si no hay fecha nueva)
-function _reprogFecha(sh){
+function _reprogFecha(sh){   // el día que salió a repartir y no se entregó
   const so=sh.shipping_option||{}, hist=sh.status_history||{};
-  const raw = (so.estimated_delivery_time&&so.estimated_delivery_time.date)
-           || (so.estimated_delivery_limit&&so.estimated_delivery_limit.date)
-           || hist.date_first_visit || '';
+  const raw = hist.date_shipped || hist.date_first_visit
+           || (so.estimated_delivery_time&&so.estimated_delivery_time.date)
+           || (so.estimated_delivery_limit&&so.estimated_delivery_limit.date) || '';
   if(!raw) return null;
   const d=_diaAR(raw); if(isNaN(d)) return null;
   return d;
@@ -1753,7 +1758,7 @@ function _tareasGrupos(){
   const tipo=t=>act.filter(r=>r.tipo===t&&!_enCurso(r)&&!_needRefund(r)&&r.estado!=='descontado').sort(orden);
   const dias=_reprogGrupos(), owner=ROL==='owner';
   return [
-    {k:'rep',    sec:'ml',  ico:'🚚', cls:'tc-amber', tit:'Sin entregar / reprogramados', que:'Mercado Libre todavía no los da por entregados. Hay que averiguar qué pasó.', items:dias.reduce((t,d)=>t.concat(d.items),[]), dias, card:_reprogCard},
+    {k:'rep',    sec:'ml',  ico:'🚚', cls:'tc-amber', tit:'No se entregaron', que:'Todos los que salieron y siguen sin entregarse, por día.', items:dias.reduce((t,d)=>t.concat(d.items),[]), dias, card:_reprogCard},
     {k:'cancel', sec:'ml',  ico:'↩️', cls:'tc-red',   tit:'Cancelados', que:'Tienen que volver a Mikra. Cuando lo tengas, marcá "Recibí en logística".', items:tipo('driver_devolver'), card:resolverCard},
     {k:'entrega',sec:'qr',  ico:'📬', cls:'tc-cam',   tit:'Entregas sin QR', que:'Entregar al cliente y marcar "Confirmé entrega".', items:tipo('entrega'), card:_ceHoyCard},
     {k:'cambio', sec:'qr',  ico:'🔁', cls:'tc-cam',   tit:'Cambios sin QR', que:'Llevar el nuevo y retirar el cambio. Cuando lo tengas, marcá "Recibí en logística".', items:tipo('cambio'), card:_ceHoyCard},
@@ -3972,7 +3977,7 @@ const _falta=i=>i.shipping._state!=='entregado';
 function _motivoSh(sh){
   const sub=(sh.substatus||'').toLowerCase(), h=sh.status_history||{};
   if(sub.includes('return')) return 'En devolución';
-  if(sub.includes('buyer')) return 'Reprogramado por el comprador';
+  if(sub.includes('buyer')) return 'Pidió otro día';
   if(sub==='receiver_absent'||h.date_first_visit) return 'Comprador ausente';
   if(sub==='delayed') return 'Demorado'; if(sub==='delivery_failed') return 'Intento fallido';
   return 'Reprogramado';
@@ -4019,7 +4024,7 @@ function hoyCard(i){
   const sh=i.shipping, o=i.order, st=sh._state, stt=HOY_STATE[st]||['—','b-pend'], sid=String(sh.id), h=sh.status_history||{}, due=ROL==='owner';
   const est=[NOM_ST[st]||stt[0], st==='reprogramado'?'b-dev':stt[1]], ch=_nomCh(sh), hora=_hh(h.date_delivered||h.date_first_visit||h.date_shipped);
   return `<div class="pk hoy-r${due?' due':''}${_recSel.has(sid)?' sel':''}" data-sid="${sid}" data-rec="1"><div class="pk-row" role="button" tabindex="0" onclick="tgCard(this)" ondblclick="recDbl('${sid}',event)">
-    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><small class="hv c">${esc(calleDe(sh))}</small>${st!=='en-camino'&&ch?`<small class="hv c cho1">${esc(ch)}</small>`:''}</div><div class="c anc">${esc(calleDe(sh))}</div>
+    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><small class="hv c">${esc(calleDe(sh))}</small>${st!=='en-camino'&&ch?`<small class="hv c cho1">${esc(ch)}</small>`:''}${st==='reprogramado'&&afectaReputacion(sh)?'<small class="c afr">Afectó la reputación</small>':''}</div><div class="c anc">${esc(calleDe(sh))}</div>
       ${due?`<div class="c anc"><small>${esc(o.buyer&&o.buyer.nickname||'—')}</small> <span class="tag ${esc(i.cuentaNombre)}">${esc(i.cuentaNombre)}</span></div>`:''}
       <div class="c anc"><small>${esc(ch||'—')}</small></div><div class="anc"><small>${hora}</small></div>
       <div>${st==='en-camino'?`<small class="anc">En camino</small><small class="hv">${esc(ch)}</small>`:`<span class="state ${est[1]}">${est[0]}</span>`}</div></div><span class="chev">›</span></div>
@@ -4028,7 +4033,7 @@ function hoyCard(i){
 function _reprogCard(i){
   const sh=i.shipping, sid=String(sh.id), ch=_nomCh(sh), est=sh._sinEntregar?['Sin entregar','b-camino']:[_motivoSh(sh),'b-dev'];
   return `<div class="pk${_recSel.has(sid)?' sel':''}" data-sid="${sid}" data-rec="1"><div class="pk-row" role="button" tabindex="0" onclick="tgCard(this)" ondblclick="recDbl('${sid}',event)">
-    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><br><small>${esc(calleDe(sh))}</small>${ch?`<br><small class="cho1">${esc(ch)}</small>`:''}</div><div class="der"><span class="state ${est[1]}">${esc(est[0])}</span></div></div><span class="chev">›</span></div>
+    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><br><small>${esc(calleDe(sh))}</small>${ch?`<br><small class="cho1">${esc(ch)}</small>`:''}${afectaReputacion(sh)?'<br><small class="afr">Afectó la reputación</small>':''}</div><div class="der"><span class="state ${est[1]}">${esc(est[0])}</span></div></div><span class="chev">›</span></div>
     <div class="pk-det">${_detEnvio(i,est)}</div></div>`;
 }
 function _hoyOtroDia(e){
@@ -4125,7 +4130,7 @@ function _pintarLat(){
   const f=(t,s,n,oc,c)=>n?`<button class="lz" onclick="${oc}"><span>${t}${s?`<small>${s}</small>`:''}</span><b class="pl ${c}">${n}</b></button>`:'';
   const plata=a=>fmtMoney(a.reduce((t,r)=>t+Math.abs(Number(r.valor)||0),0)), ir=(k,flt)=>due?`latRes('${flt}')`:`nav('tar');abrirTar('${k}')`;
   const reem=resolverItems().filter(_needRefund);
-  const filas=f('Sin entregar o reprogramados','Mercado Libre todavía no los da por entregados',g('rep').length,due?"nav('rep')":"nav('tar');abrirTar('rep')",'v-re')
+  const filas=f('No se entregaron','salieron y siguen sin entregarse',g('rep').length,due?"nav('rep')":"nav('tar');abrirTar('rep')",'v-re')
     +(due?f('Para reembolsar',plata(reem),reem.length,"latRes('reembolsar')",'v-re'):'')
     +f('Cancelados','tienen que volver a Mikra',g('cancel').length,ir('cancel','devolver'),'v-im')+f('Cambios','',g('cambio').length,ir('cambio','cambio'),'v-ip')+f('Entregas sin QR','',g('entrega').length,ir('entrega','entrega'),'v-ip')
     +f(due?'En logística':'Los tenés vos','falta traerlos a Mikra',g('enLog').length,due?"latRes('todos')":"nav('tar');abrirTar('enLog')",'v-ec')
@@ -4133,19 +4138,21 @@ function _pintarLat(){
   l.innerHTML=(it.length?`<section class="g"><div class="gh"><h2>Cómo va ${esHoy(TARGET)?'el día':'el '+esc(fmtDMY(TARGET))}</h2></div><div class="lz"><span>Entregados</span><b>${en} de ${it.length}</b></div><div style="padding:0 14px 14px"><span class="br"><i style="width:${en/it.length*100}%"></i><i class="m" style="width:${re/it.length*100}%"></i></span></div></section>`:'')
     +(_casosMal?'':`<section class="g"><div class="gh"><h2>Lo que hay que hacer</h2></div>${filas||'<div class="empty" style="padding:24px">Nada pendiente.</div>'}</section>`);
 }
+function _porDiaHtml(G){ return G.map(d=>{ const di=_tarDiaInfo(d), v=_reproViejo(d.fecha); return `<section class="g"><div class="gh"><h2>${esc(di.t)}</h2><span${v?' style="color:var(--devolver);font-weight:700"':''}>${esc(di.s)}</span><b class="pl v-re fin">${d.items.length}</b></div>${_porZona(d.items).map(_reprogCard).join('')}</section>`; }).join(''); }
 function renderTareas(){
   const cont=document.getElementById('v-tar'); if(!cont) return;
   if(!_snap){ cont.innerHTML='<div class="loading"><div class="spinner"></div>Cargando…</div>'; return; }
   const G=_tareasGrupos(); _pintarLat();
   if(_tarSel){ _renderTarDetalle(cont,G); return; }
   const it=hoyItems(), fa=it.filter(_falta), CL={rep:'v-re',cancel:'v-im',entrega:'v-ip',cambio:'v-ip',desc:'v-ip',enLog:'v-ec'}, MAX=5;
-  let h=_avisoCasos();
+  let h=_avisoCasos(); const rep=G.find(x=>x.k==='rep');
+  if(rep.items.length) h+=`<div class="gx"><h2>${rep.tit}</h2><b class="pl v-re">${rep.items.length}</b><span>${rep.que}</span></div>`+_porDiaHtml(rep.dias);
   if(it.length) h+=`<section class="g"><div class="gh"><h2>${esHoy(TARGET)?'Faltan entregar hoy':'Para el '+esc(fmtDMY(TARGET))}</h2><b class="pl v-ec fin">${fa.length}</b></div>${REG_V.map(r=>{ const a=fa.filter(i=>_regV(i)===r), ab=_entAb.has('t'+r); return a.length?`<button class="ent" style="color:var(--ink)" aria-expanded="${ab}" onclick="tgTar('t${r}')"><b>${r}</b><span class="fin">${a.length}</span></button>${ab?_porZona(a).map(hoyCard).join(''):''}`:''; }).join('')||'<div class="empty" style="padding:22px">Todo entregado.</div>'}</section>`;
-  const hay=G.filter(x=>x.items.length);
+  const hay=G.filter(x=>x.items.length&&x.k!=='rep');
   hay.forEach(x=>{ const v=x.k==='desc'?fmtMoney(x.items.reduce((t,r)=>t+Math.abs(Number(r.valor)||0),0)):(n=>n?(n===1?'1 atrasado':n+' atrasados'):'')(x.items.filter(r=>r.fechaEstimada&&_ceVencido(r)).length), corto=x.items.length>MAX;
     const a=x.dias?x.dias.flatMap(d=>d.items):x.items;
-    h+=`<section class="g"><div class="gh"><h2>${x.tit}</h2><span class="fin">${v}</span><b class="pl ${CL[x.k]}">${x.items.length}</b><span class="que">${x.que}</span></div>${x.k==='desc'?'':a.slice(0,MAX).map(x.card).join('')}${corto||x.k==='desc'||x.dias?`<button class="ent" onclick="abrirTar('${x.k}')"><span>${x.items.length===1?'Ver':'Ver los '+x.items.length}${x.dias?', por día':''}</span><span class="fin">${ic('ch')}</span></button>`:''}</section>`; });
-  if(!hay.length) h+=_casosMal?'':'<div class="empty">No hay casos pendientes.</div>';
+    h+=`<section class="g"><div class="gh toca" role="button" tabindex="0" onclick="abrirTar('${x.k}')"><h2>${x.tit}</h2><span class="fin">${v}</span><b class="pl ${CL[x.k]}">${x.items.length}</b><span class="que">${x.que}</span></div>${x.k==='desc'?'':a.slice(0,MAX).map(x.card).join('')}${corto||x.k==='desc'||x.dias?`<button class="ent" onclick="abrirTar('${x.k}')"><span>${x.items.length===1?'Ver':'Ver los '+x.items.length}${x.dias?', por día':''}</span><span class="fin">${ic('ch')}</span></button>`:''}</section>`; });
+  if(!hay.length&&!rep.items.length) h+=_casosMal?'':'<div class="empty">No hay casos pendientes.</div>';
   cont.innerHTML=h; bindLongPress(); _recPintar();
 }
 function tgTar(r){ _entAb.has(r)?_entAb.delete(r):_entAb.add(r); renderTareas(); }
@@ -4153,15 +4160,14 @@ function _renderTarDetalle(cont,G){
   const x=G.find(g=>g.k===_tarSel.k), items=x?x.items:[];
   let h=`<div class="barra"><button class="linkb" onclick="cerrarTar()">Volver a Tareas</button><h2 class="tit">${esc(x?x.tit:'')} <small>${items.length}</small></h2></div>`;
   if(!items.length) h+='<div class="empty">Listo, no queda ninguno.</div>';
-  else if(x.dias) x.dias.forEach(d=>{ const di=_tarDiaInfo(d), v=_reproViejo(d.fecha);
-    h+=`<section class="g"><div class="gh"><h2>${esc(di.t)}</h2><span${v?' style="color:var(--devolver);font-weight:700"':''}>${esc(di.s)}</span><b class="pl v-re fin">${d.items.length}</b></div>${_porZona(d.items).map(it=>x.card(it)).join('')}</section>`; });
+  else if(x.dias) h+=_porDiaHtml(x.dias);
   else h+=`<section class="g">${items.map(it=>x.card(it)).join('')}</section>`;
   cont.innerHTML=h; bindLongPress(); _recPintar();
 }
 function renderReprog(){
   const cont=document.getElementById('v-rep'), G=_reprogGrupos();
   if(!G.length){ cont.innerHTML='<div class="empty">No hay envíos reprogramados ni sin entregar.</div>'; return; }
-  cont.innerHTML=G.map(d=>{ const di=_tarDiaInfo(d), v=_reproViejo(d.fecha); return `<section class="g"><div class="gh"><h2>${esc(di.t)}</h2><span${v?' style="color:var(--devolver);font-weight:700"':''}>${esc(di.s)}</span><b class="pl v-re fin">${d.items.length}</b></div>${_porZona(d.items).map(_reprogCard).join('')}</section>`; }).join('');
+  cont.innerHTML=_porDiaHtml(G);
   bindLongPress(); _recPintar();
 }
 function tgCard(row){
@@ -4175,7 +4181,7 @@ function tgCard(row){
 }
 // Al repintar (se actualiza solo cada 3 min) el envío que estabas mirando sigue abierto
 function _reabrir(){ if(!_abSid||document.querySelector('.view.on .pk.open')) return; const pk=document.querySelector('.view.on .pk[data-sid="'+_abSid+'"]'); if(pk&&pk.querySelector('.pk-det')) pk.classList.add('open'); }
-document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.pk-row[tabindex],tr.zo,.tab,.fchip')){ e.preventDefault(); e.target.click(); } });
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.pk-row[tabindex],tr.zo,.tab,.fchip,.gh.toca')){ e.preventDefault(); e.target.click(); } });
 function tema(){ const o=document.documentElement.classList.toggle('osc'); try{ localStorage.setItem('_v2_tema',o?'osc':''); }catch(e){} closeSheet('menu'); }
 var _mk=new Map();
 function mapIr(sid){ const m=_mk.get(sid); if(!m) return; document.querySelectorAll('.mr').forEach(b=>b.classList.toggle('on',b.dataset.m===sid)); leafletMap.setView(m.getLatLng(),15,{animate:false}); m.openPopup(); }
