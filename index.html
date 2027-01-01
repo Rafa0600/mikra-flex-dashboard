@@ -575,6 +575,16 @@
   .soloanc{display:none}@media(min-width:1180px){.soloanc{display:block}}
   .enc{padding-right:34px}.zn tr.ab .pl{background:var(--surface)}
   @media(min-width:900px) and (max-width:1080px){.marca,.top .tx{display:none}.tab{padding:8px 9px}.top{gap:8px 6px}}
+  /* celular: arriba lo mínimo (01-01-2027) */
+  .rg small.cho1{color:var(--ink-2);font-weight:600}
+  @media(min-width:900px){.cel{display:none!important}}
+  @media(max-width:899px){.nocel{display:none}
+    .via{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:4px;margin-bottom:9px;overflow-x:auto;scrollbar-width:none}
+    .via button{display:block;padding:6px 7px;font-size:13px;line-height:1.25}.via b{font-size:19px;line-height:1.15}
+    .barra{flex-wrap:wrap;gap:7px}.tit{width:auto;flex:1 1 auto;white-space:nowrap;font-size:17px}.tit small{font-size:13.5px;margin-left:3px}
+    .barra .segu,.barra .rq{display:none}.barra.ab-ver .segu{display:inline-flex}.barra.ab-bus .rq{display:block}
+    .linkb.cel{padding:6px 11px;font-size:14px;white-space:nowrap}.linkb.cel .i{margin:0}.linkb.cel[aria-expanded=true]{background:var(--su);border-color:var(--accent);color:var(--accent)}
+    .ce-head{padding:8px 13px;margin-bottom:9px}}
 </style>
 </head>
 <body>
@@ -3919,7 +3929,7 @@ var _entAb=new Set(), _zonaAb='', _choAb='', _abSid='';
 const NOM_ST={entregado:'Entregado','en-camino':'En camino',reprogramado:'No se pudo',impreso:'Impreso',pendiente:'A imprimir'};
 const VCLS={entregado:'v-en','en-camino':'v-ec',reprogramado:'v-re',impreso:'v-ip',pendiente:'v-im'};
 const _pcAncha=()=>matchMedia('(min-width:1180px)').matches;
-function setVista(v){ if(v==='mapa'){ abrirMapa(); return; } _vista=v; try{ localStorage.setItem('_v2_vista',v); }catch(e){} renderHoy(); }
+function setVista(v){ _barAb=''; if(v==='mapa'){ abrirMapa(); return; } _vista=v; try{ localStorage.setItem('_v2_vista',v); }catch(e){} renderHoy(); }
 function _barrio(z){ return String(z||'—').replace(/^.*? - /,''); }
 // CABA / Norte / Oeste / Sur por el punto GPS que da Mercado Libre
 const REG_V=['CABA','Zona Norte','Zona Oeste','Zona Sur','Otras zonas'];
@@ -3998,7 +4008,7 @@ function hoyCard(i){
   const sh=i.shipping, o=i.order, st=sh._state, stt=HOY_STATE[st]||['—','b-pend'], sid=String(sh.id), h=sh.status_history||{}, due=ROL==='owner';
   const est=[NOM_ST[st]||stt[0], st==='reprogramado'?'b-dev':stt[1]], ch=_nomCh(sh), hora=_hh(h.date_delivered||h.date_first_visit||h.date_shipped);
   return `<div class="pk hoy-r${due?' due':''}${_recSel.has(sid)?' sel':''}" data-sid="${sid}" data-rec="1"><div class="pk-row" role="button" tabindex="0" onclick="tgCard(this)" ondblclick="recDbl('${sid}',event)">
-    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><small class="hv c">${esc(calleDe(sh))}</small></div><div class="c anc">${esc(calleDe(sh))}</div>
+    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><small class="hv c">${esc(calleDe(sh))}</small>${st!=='en-camino'&&ch?`<small class="hv c cho1">${esc(ch)}</small>`:''}</div><div class="c anc">${esc(calleDe(sh))}</div>
       ${due?`<div class="c anc"><small>${esc(o.buyer&&o.buyer.nickname||'—')}</small> <span class="tag ${esc(i.cuentaNombre)}">${esc(i.cuentaNombre)}</span></div>`:''}
       <div class="c anc"><small>${esc(ch||'—')}</small></div><div class="anc"><small>${hora}</small></div>
       <div>${st==='en-camino'?`<small class="anc">En camino</small><small class="hv">${esc(ch)}</small>`:`<span class="state ${est[1]}">${est[0]}</span>`}</div></div><span class="chev">›</span></div>
@@ -4007,7 +4017,7 @@ function hoyCard(i){
 function _reprogCard(i){
   const sh=i.shipping, sid=String(sh.id), ch=_nomCh(sh), est=sh._sinEntregar?['Sin entregar','b-camino']:[_motivoSh(sh),'b-dev'];
   return `<div class="pk${_recSel.has(sid)?' sel':''}" data-sid="${sid}" data-rec="1"><div class="pk-row" role="button" tabindex="0" onclick="tgCard(this)" ondblclick="recDbl('${sid}',event)">
-    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><br><small>${esc(calleDe(sh))}${ch?' · '+esc(ch):''}</small></div><div class="der"><span class="state ${est[1]}">${esc(est[0])}</span></div></div><span class="chev">›</span></div>
+    <div class="rg"><div class="c"><b>${esc(_barrio(sh._zona))}</b><br><small>${esc(calleDe(sh))}</small>${ch?`<br><small class="cho1">${esc(ch)}</small>`:''}</div><div class="der"><span class="state ${est[1]}">${esc(est[0])}</span></div></div><span class="chev">›</span></div>
     <div class="pk-det">${_detEnvio(i,est)}</div></div>`;
 }
 function _hoyOtroDia(e){
@@ -4024,7 +4034,10 @@ function _proxImprimir(){
   return null;
 }
 function _segu(op,v,fn,lab){ return `<div class="segu" role="group" aria-label="${lab}">${op.map(([k,t,n])=>`<button class="${k===v?'on':''}" aria-pressed="${k===v}" onclick="${fn}('${k}')">${t}${n==null?'':` <b>${n}</b>`}</button>`).join('')}</div>`; }
-function geoIr(k){ _hoyGeo=k==='todos'?null:k; _hoyFilter=null; renderHoy(); }
+// Celular: '' cerrado · 'ver' = zona y manera de verlo · 'bus' = buscador (en la compu está todo a la vista)
+var _barAb='';
+function tgBarra(k){ if(_barAb==='bus'&&_hoyQ) _hoyQ=''; _barAb=_barAb===k?'':k; renderHoy(); if(_barAb==='bus'){ const q=document.getElementById('hoy-q'); if(q) q.focus({preventScroll:true}); } }
+function geoIr(k){ _barAb=''; _hoyGeo=k==='todos'?null:k; _hoyFilter=null; renderHoy(); }
 function tgEnt(r){ _entAb.has(r)?_entAb.delete(r):_entAb.add(r); renderHoy(); }
 function tgZona(r){ _zonaAb=_zonaAb===r?'':r; renderHoy(); }
 function tgCho(r){ _choAb=_choAb===r?'':r; renderHoy(); }
@@ -4076,11 +4089,12 @@ function renderHoy(){
   const n=st=>items.filter(i=>i.shipping._state===st).length, nF=items.filter(_falta).length, px=_proxImprimir();
   const et=[['pendiente','A imprimir'],['impreso','Impresos'],['en-camino','En camino'],['reprogramado','No se pudo'],['entregado','Entregados']].filter(([k])=>n(k)>0);
   let arriba='';
-  if(et.length||px) arriba+=`<div class="via" role="group" aria-label="Etapas del viaje">${px?`<button class="v-im" style="flex:0 0 168px" onclick="pickDay(${px.d.getFullYear()},${px.d.getMonth()},${px.d.getDate()})"><b>${px.n}</b>A imprimir, ${DIAS_LARGO[px.d.getDay()].toLowerCase()} ${px.d.getDate()}</button>`:''}`
+  if(et.length||px) arriba+=`<div class="via" role="group" aria-label="Etapas del viaje">${px?`<button class="v-im" style="flex:0 0 168px" onclick="pickDay(${px.d.getFullYear()},${px.d.getMonth()},${px.d.getDate()})"><b>${px.n}</b>A imprimir<span class="${n('pendiente')?'':'nocel'}">, ${DIAS_LARGO[px.d.getDay()].toLowerCase()} ${px.d.getDate()}</span></button>`:''}`
     +et.map(([k,t])=>`<button class="${VCLS[k]}${_hoyFilter===k?' on':''}" aria-pressed="${_hoyFilter===k}" style="flex:${n(k)} 1 0" onclick="setHoyFilter('${k}')"><b>${n(k)}</b>${t}</button>`).join('')+'</div>';
   const gd=_geoDia(itemsDia), foco=document.activeElement&&document.activeElement.id==='hoy-q'?document.activeElement.selectionStart:null;
-  const tit=_hoyFilter?`${n(_hoyFilter)} ${et.find(e=>e[0]===_hoyFilter)[1].toLowerCase()}`:nF?(nF===1?'Falta 1':'Faltan '+nF)+` <small>de ${items.length} envíos</small>`:`Todo entregado <small>${items.length} envíos</small>`;
-  if(itemsDia.length) arriba+=`<div class="barra"><h2 class="tit">${tit}</h2>${_hoyFilter?'<button class="linkb" onclick="clearHoyFilter()">Ver los que faltan</button>':''}
+  const tit=_hoyFilter?`${n(_hoyFilter)} ${et.find(e=>e[0]===_hoyFilter)[1].toLowerCase()}`:nF?(nF===1?'Falta 1':'Faltan '+nF)+` <small>de ${items.length}<span class="nocel"> envíos</span></small>`:`Todo entregado <small>${items.length} envíos</small>`;
+  if(itemsDia.length) arriba+=`<div class="barra${_barAb||_hoyQ?' ab-'+(_hoyQ?'bus':_barAb):''}"><h2 class="tit">${tit}</h2>${_hoyFilter?'<button class="linkb" onclick="clearHoyFilter()"><span class="nocel">Ver los que faltan</span><span class="cel">Volver</span></button>':''}
+    <button class="linkb cel" aria-expanded="${_barAb==='ver'}" onclick="tgBarra('ver')">${{zonas:'Zonas',cho:'Conductores'}[_vista]||'Lista'}${_hoyGeo?', '+(_hoyGeo==='caba'?'CABA':'Prov.'):''} <span class="dsel-c">▾</span></button><button class="linkb cel" aria-label="Buscar" aria-expanded="${_barAb==='bus'}" onclick="tgBarra('bus')">${ic('bus')}</button>
     ${_segu([['todos','Todos'],['caba','CABA',gd.cabaFalta],['prov','Provincia',gd.provFalta]],_hoyGeo||'todos','geoIr','Zona')}
     ${_segu([['lista','Lista'],['zonas','Zonas'],['cho','Conductores'],['mapa','Mapa']],_vista,'setVista','Cómo verlo')}
     <div class="rq">${'<span class="rq-i">'+ic('bus')+'</span>'}<input id="hoy-q" aria-label="Buscar envíos" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar zona, calle o comprador" value="${esc(_hoyQ)}" oninput="hoyBuscar(this.value)" autocomplete="off"><button class="rq-x" id="hoy-qx" aria-label="Borrar la búsqueda" onclick="hoyBorrar()" style="${_hoyQ?'':'display:none'}">${ic('x')}</button></div></div>`;
