@@ -585,6 +585,7 @@
     .barra .segu,.barra .rq{display:none}.barra.ab-ver .segu{display:inline-flex}.barra.ab-bus .rq{display:block}
     .linkb.cel{padding:6px 11px;font-size:14px;white-space:nowrap}.linkb.cel .i{margin:0}.linkb.cel[aria-expanded=true]{background:var(--su);border-color:var(--accent);color:var(--accent)}
     .ce-head{padding:8px 13px;margin-bottom:9px}}
+  .quieto .pk-row{cursor:default}.quieto .pk-row:hover{background:none}
 </style>
 </head>
 <body>
@@ -2931,7 +2932,7 @@ async function compartirReclamo(){
 function tgo(b){ const a=b.nextElementSibling; const on=a.classList.toggle('show'); b.innerHTML = on?'<span>⋯</span> Ocultar':'<span>⋯</span> Más opciones'; }
 function bindLongPress(){
   _reabrir();
-  document.querySelectorAll('.pk-row').forEach(row=>{
+  document.querySelectorAll('.pk:not(.quieto)>.pk-row').forEach(row=>{
     if(row._lpBound)return; row._lpBound=true;
     let timer=null;
     const start=()=>{ timer=setTimeout(()=>{ _lp=true; if(navigator.vibrate)navigator.vibrate(18); const sid=row.parentElement.dataset.sid; verTimeline(sid); setTimeout(()=>_lp=false,500); },450); };
@@ -3994,7 +3995,7 @@ function _detEnvio(i,estado){
     ${_pasos(sh)}
     ${afectaReputacion(sh)?'<div class="avisoRep">Afectó la reputación</div>':''}
     <dl class="dl"><dt>Dirección</dt><dd>${esc(calleDe(sh))}, ${esc(_barrio(sh._zona))}</dd>
-      <dt>Conductor</dt><dd>${ch?esc(ch)+(_quien(sid).u?' <small>(usuario de Mercado Libre)</small>':''):'Sin identificar'}</dd><dt>Comprador</dt><dd>${esc(o.buyer&&o.buyer.nickname||'—')}</dd>
+      ${_sinSalir(i)?'':`<dt>Conductor</dt><dd>${ch?esc(ch)+(_quien(sid).u?' <small>(usuario de Mercado Libre)</small>':''):'Sin identificar'}</dd>`}<dt>Comprador</dt><dd>${esc(o.buyer&&o.buyer.nickname||'—')}</dd>
       ${arts.length?`<dt>Lleva</dt><dd>${arts.map(esc).join('<br>')}</dd>`:''}${due&&tot?`<dt>Total</dt><dd>${fmtMoney(tot)}</dd>`:''}
       ${due&&oid?`<dt>Venta</dt><dd><a href="https://vendedores.mercadolibre.com.ar/ventas/${esc(oid)}/detalle" target="_blank">#${esc(oid)}</a>${i.cuentaNombre?` <span class="tag ${esc(i.cuentaNombre)}">${esc(i.cuentaNombre)}</span>`:''}</dd>`:''}</dl>
     <div class="pk-btns"><button class="abtn pri" onclick="ubicacionCaso('${sid}')">${ic('mapa')}Ubicación</button>
@@ -4004,7 +4005,12 @@ function _detEnvio(i,estado){
       ${sh._state!=='pendiente'?`<button class="abtn" onclick="verEtiqueta('${sid}',this)">${ic('eti')}Etiqueta</button>`:''}
       <button class="abtn" onclick="compartirEnvio('${sid}')">${ic('comp')}Compartir</button></div>`;
 }
+// Logística: lo que todavía no salió se ve (zona y dirección) pero no se abre ni tiene botones (01-01-2027)
+const _sinSalir=i=>['pendiente','impreso'].includes(i.shipping._state);
+var _nadaSalio=false;   // logística y nada en la calle ese día: la etiqueta se repetiría en todos
 function hoyCard(i){
+  if(ROL==='log'&&_sinSalir(i)){ const s0=i.shipping;
+    return `<div class="pk hoy-r quieto" data-sid="${esc(String(s0.id))}"><div class="pk-row"><div class="rg"><div class="c"><b>${esc(_barrio(s0._zona))}</b><small class="hv c">${esc(calleDe(s0))}</small></div><div class="c anc">${esc(calleDe(s0))}</div><div class="anc"></div><div class="anc"></div><div>${_nadaSalio?'':'<span class="state b-pend">Sin salir</span>'}</div></div></div></div>`; }
   const sh=i.shipping, o=i.order, st=sh._state, stt=HOY_STATE[st]||['—','b-pend'], sid=String(sh.id), h=sh.status_history||{}, due=ROL==='owner';
   const est=[NOM_ST[st]||stt[0], st==='reprogramado'?'b-dev':stt[1]], ch=_nomCh(sh), hora=_hh(h.date_delivered||h.date_first_visit||h.date_shipped);
   return `<div class="pk hoy-r${due?' due':''}${_recSel.has(sid)?' sel':''}" data-sid="${sid}" data-rec="1"><div class="pk-row" role="button" tabindex="0" onclick="tgCard(this)" ondblclick="recDbl('${sid}',event)">
@@ -4050,7 +4056,7 @@ function _vLista(items){
     const t=items.filter(i=>_regV(i)===r); if(!t.length) return;
     if(_hoyFilter){ const a=_porZona(t.filter(i=>i.shipping._state===_hoyFilter)); if(a.length) h+=`<section class="g"><div class="gh"><h2>${r}</h2><b class="pl ${VCLS[_hoyFilter]} fin">${a.length}</b></div>${a.map(hoyCard).join('')}</section>`; return; }
     const a=_porZona(t.filter(i=>_falta(i)&&i.shipping._state!=='reprogramado')), en=_porZona(t.filter(i=>!_falta(i))), ab=_entAb.has(r);
-    h+=`<section class="g"><div class="gh"><h2>${r}</h2><span>${a.length?(a.length===1?'falta 1':'faltan '+a.length)+' de '+t.length:re.some(i=>_regV(i)===r)?'nada en camino':'todo entregado'}</span></div>${a.map(hoyCard).join('')}`
+    h+=`<section class="g"><div class="gh"><h2>${r}</h2><span>${_nadaSalio?a.length:a.length?(a.length===1?'falta 1':'faltan '+a.length)+' de '+t.length:re.some(i=>_regV(i)===r)?'nada en camino':'todo entregado'}</span></div>${a.map(hoyCard).join('')}`
       +(en.length?`<button class="ent" aria-expanded="${ab}" onclick="tgEnt('${r}')">${ic('ok')}${en.length} ${en.length===1?'entregado':'entregados'}<span class="fin">${ab?'Ocultar':'Ver'}</span></button>${ab?en.map(hoyCard).join(''):''}`:'')+'</section>';
   });
   return h;
@@ -4086,13 +4092,14 @@ function renderHoy(){
   if(_autoAdvanceCount>0) _isAutoTarget=false;
   const items=_hoyGeo?itemsDia.filter(i=>_esGeo(i,_hoyGeo)):itemsDia;
   if(_hoyFilter&&!items.some(i=>i.shipping._state===_hoyFilter)) _hoyFilter=null;
+  _nadaSalio=ROL==='log'&&items.length>0&&items.every(_sinSalir);
   const n=st=>items.filter(i=>i.shipping._state===st).length, nF=items.filter(_falta).length, px=_proxImprimir();
-  const et=[['pendiente','A imprimir'],['impreso','Impresos'],['en-camino','En camino'],['reprogramado','No se pudo'],['entregado','Entregados']].filter(([k])=>n(k)>0);
+  const et=[['pendiente',ROL==='log'?'Sin salir':'A imprimir'],['impreso','Impresos'],['en-camino','En camino'],['reprogramado','No se pudo'],['entregado','Entregados']].filter(([k])=>n(k)>0);
   let arriba='';
-  if(et.length||px) arriba+=`<div class="via" role="group" aria-label="Etapas del viaje">${px?`<button class="v-im" style="flex:0 0 168px" onclick="pickDay(${px.d.getFullYear()},${px.d.getMonth()},${px.d.getDate()})"><b>${px.n}</b>A imprimir<span class="${n('pendiente')?'':'nocel'}">, ${DIAS_LARGO[px.d.getDay()].toLowerCase()} ${px.d.getDate()}</span></button>`:''}`
+  if((et.length||px)&&!_nadaSalio) arriba+=`<div class="via" role="group" aria-label="Etapas del viaje">${px?`<button class="v-im" style="flex:0 0 168px" onclick="pickDay(${px.d.getFullYear()},${px.d.getMonth()},${px.d.getDate()})"><b>${px.n}</b>${ROL==='log'?'Sin salir':'A imprimir'}<span class="${n('pendiente')?'':'nocel'}">, ${DIAS_LARGO[px.d.getDay()].toLowerCase()} ${px.d.getDate()}</span></button>`:''}`
     +et.map(([k,t])=>`<button class="${VCLS[k]}${_hoyFilter===k?' on':''}" aria-pressed="${_hoyFilter===k}" style="flex:${n(k)} 1 0" onclick="setHoyFilter('${k}')"><b>${n(k)}</b>${t}</button>`).join('')+'</div>';
   const gd=_geoDia(itemsDia), foco=document.activeElement&&document.activeElement.id==='hoy-q'?document.activeElement.selectionStart:null;
-  const tit=_hoyFilter?`${n(_hoyFilter)} ${et.find(e=>e[0]===_hoyFilter)[1].toLowerCase()}`:nF?(nF===1?'Falta 1':'Faltan '+nF)+` <small>de ${items.length}<span class="nocel"> envíos</span></small>`:`Todo entregado <small>${items.length} envíos</small>`;
+  const tit=_nadaSalio?`${items.length} ${items.length===1?'envío':'envíos'} <small>todavía no ${items.length===1?'salió':'salieron'}</small>`:_hoyFilter?`${n(_hoyFilter)} ${et.find(e=>e[0]===_hoyFilter)[1].toLowerCase()}`:nF?(nF===1?'Falta 1':'Faltan '+nF)+` <small>de ${items.length}<span class="nocel"> envíos</span></small>`:`Todo entregado <small>${items.length} envíos</small>`;
   if(itemsDia.length) arriba+=`<div class="barra${_barAb||_hoyQ?' ab-'+(_hoyQ?'bus':_barAb):''}"><h2 class="tit">${tit}</h2>${_hoyFilter?'<button class="linkb" onclick="clearHoyFilter()"><span class="nocel">Ver los que faltan</span><span class="cel">Volver</span></button>':''}
     <button class="linkb cel" aria-expanded="${_barAb==='ver'}" onclick="tgBarra('ver')">${{zonas:'Zonas',cho:'Conductores'}[_vista]||'Lista'}${_hoyGeo?', '+(_hoyGeo==='caba'?'CABA':'Prov.'):''} <span class="dsel-c">▾</span></button><button class="linkb cel" aria-label="Buscar" aria-expanded="${_barAb==='bus'}" onclick="tgBarra('bus')">${ic('bus')}</button>
     ${_segu([['todos','Todos'],['caba','CABA',gd.cabaFalta],['prov','Provincia',gd.provFalta]],_hoyGeo||'todos','geoIr','Zona')}
